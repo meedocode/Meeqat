@@ -1,0 +1,6 @@
+{
+  "name": "Meeqat",
+  "description": "Bilingual Arabic & English prayer times and daily timeline task organizer with live countdown, prayer-linked scheduling, reminders, weekly snapshots, statistics, and JSON backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

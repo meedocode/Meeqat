@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meeqat</string>
+    <string name="notification_channel_prayer_name">Prayer Reminders</string>
+    <string name="notification_channel_prayer_desc">Notifications before daily prayer times</string>
+    <string name="notification_channel_task_name">Task Reminders</string>
+    <string name="notification_channel_task_desc">Reminders for scheduled daily tasks</string>
+</resources>

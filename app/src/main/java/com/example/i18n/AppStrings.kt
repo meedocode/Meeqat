@@ -1,0 +1,845 @@
+package com.example.i18n
+
+import com.example.model.AsrMethod
+import com.example.model.CalculationMethod
+import com.example.model.GoalMetricType
+import com.example.model.LanguageMode
+import com.example.model.OneTimeTaskPreset
+import com.example.model.PrayerKey
+import com.example.model.PrayerMode
+import com.example.model.PrayerOffsetDirection
+import com.example.model.PrayerPeriodPreset
+import com.example.model.RecurrenceType
+import com.example.model.ScheduledTask
+import com.example.model.TaskCategory
+import com.example.model.WeekStartDay
+import java.util.Locale
+
+data class AppStrings(
+    val isArabic: Boolean,
+    val appTitle: String,
+    val navSchedule: String,
+    val navStats: String,
+    val navSettings: String,
+    val nextPrayerLabel: String,
+    val remainingLabel: String,
+    val todayButton: String,
+    val prevWeekDesc: String,
+    val nextWeekDesc: String,
+    val viewTimeline: String,
+    val viewVertical: String,
+    val editScheduleMode: String,
+    val doneEditingMode: String,
+    val modeHintNormal: String,
+    val modeHintEditing: String,
+    val addTask: String,
+    val editTask: String,
+    val manageWeeklyTasks: String,
+    val duplicateTask: String,
+    val deleteTask: String,
+    val save: String,
+    val cancel: String,
+    val confirm: String,
+    val close: String,
+    val taskTitleLabel: String,
+    val taskTitlePlaceholder: String,
+    val taskNotesLabel: String,
+    val taskNotesPlaceholder: String,
+    val categoryLabel: String,
+    val taskColorLabel: String,
+    val repeatDaysLabel: String,
+    val selectAllDays: String,
+    val scheduleModeLabel: String,
+    val modeFixed: String,
+    val modePrayerLinked: String,
+    val modeUntimed: String,
+    val prayerPeriodLabel: String,
+    val startTimeLabel: String,
+    val durationLabel: String,
+    val minutesShort: String,
+    val hoursShort: String,
+    val linkedPrayerLabel: String,
+    val beforePrayer: String,
+    val afterPrayer: String,
+    val offsetMinutesLabel: String,
+    val resolvedTimePreview: String,
+    val midnightClampedNote: String,
+    val untimedSectionTitle: String,
+    val prayersSectionTitle: String,
+    val scheduledSectionTitle: String,
+    val moveUpDesc: String,
+    val moveDownDesc: String,
+    val emptyDayTitle: String,
+    val emptyDaySubtitle: String,
+    val emptyPastWeekTitle: String,
+    val emptyPastWeekSubtitle: String,
+    val emptyTemplatesTitle: String,
+    val archivedWeekBanner: String,
+    val zoomLabel: String,
+    val zoomInDesc: String,
+    val zoomOutDesc: String,
+    val jumpToNow: String,
+    val nowLabel: String,
+    val untimedLabel: String,
+    val dailyTaskHint: String,
+    val everyDayLabel: String,
+    val addDailyTask: String,
+    val emptyDailyTasksHint: String,
+    val commitmentsGroupTitle: String,
+    val dailyProgressTitle: String,
+    val moreDetails: String,
+    val lessDetails: String,
+    val statsTodaySummaryTitle: String,
+    val statsDailyScoreLabel: String,
+    val statsOverviewTitle: String,
+    val statsTasksDone: String,
+    val statsPrayersDone: String,
+    val statsActiveStreak: String,
+    val daysUnit: String,
+    val statsPrayerVsTaskTitle: String,
+    val statsWeeklyChartTitle: String,
+    val statsTodayPrayersTitle: String,
+    val statsCategoriesTitle: String,
+    val openCalendarDesc: String,
+    val pastDayBadge: String,
+    val statsTimeframeWeek: String,
+    val statsTimeframeMonth: String,
+    val statsTimeframeYear: String,
+    val statsTimeframeAll: String,
+    val statsPerfectDays: String,
+    val statsActiveDays: String,
+    val statsBestStreak: String,
+    val statsCalendarTitle: String,
+    val statsYearHeatmapTitle: String,
+    val statsMonthlyTrendTitle: String,
+    val statsYearlyTrendTitle: String,
+    val statsTaskConsistencyTitle: String,
+    val statsHeatmapLess: String,
+    val statsHeatmapMore: String,
+    val dayDetailOpenInSchedule: String,
+    val calendarPickMonthYear: String,
+    val calendarTapDayHint: String,
+    val statsNoTasksYet: String,
+    val settingsAppearanceTitle: String,
+    val settingsLanguage: String,
+    val langSystem: String,
+    val langArabic: String,
+    val langEnglish: String,
+    val settingsTheme: String,
+    val themeSystem: String,
+    val themeLight: String,
+    val themeDark: String,
+    val accentColorLabel: String,
+    val settingsCalendarTitle: String,
+    val weekStartLabel: String,
+    val timeFormatLabel: String,
+    val format24h: String,
+    val format12h: String,
+    val settingsDefaultView: String,
+    val settingsTimelineHeight: String,
+    val settingsTimelineRange: String,
+    val settingsLocationTitle: String,
+    val detectGpsButton: String,
+    val cityPresetsLabel: String,
+    val latitudeLabel: String,
+    val longitudeLabel: String,
+    val timezoneLabel: String,
+    val applyCoordsButton: String,
+    val settingsPrayerCalcTitle: String,
+    val prayerModeLabel: String,
+    val prayerModeAuto: String,
+    val prayerModeManual: String,
+    val manualPrayersHint: String,
+    val calcMethodLabel: String,
+    val asrMethodLabel: String,
+    val asrShafi: String,
+    val asrHanafi: String,
+    val fajrAngleLabel: String,
+    val ishaAngleLabel: String,
+    val settingsRemindersTitle: String,
+    val prayerRemindersToggle: String,
+    val taskRemindersToggle: String,
+    val leadTimeLabel: String,
+    val settingsBackupTitle: String,
+    val exportJsonButton: String,
+    val importJsonButton: String,
+    val resetDataButton: String,
+    val resetConfirmTitle: String,
+    val resetConfirmBody: String,
+    val toastTaskSaved: String,
+    val toastTaskDuplicated: String,
+    val toastTaskDeleted: String,
+    val toastTaskValidation: String,
+    val toastLocationUpdated: String,
+    val toastLocationDenied: String,
+    val toastLocationUnavailable: String,
+    val toastExportSuccess: String,
+    val toastExportCanceled: String,
+    val toastImportSuccess: String,
+    val toastImportFailed: String,
+    val toastImportCanceled: String,
+    val toastResetDone: String,
+    val toastInvalidCoords: String,
+    val toastReminderPermissionDenied: String,
+    val inMosqueLabel: String,
+    val prayerInMosqueSubtitle: String,
+    val prayersAutoNote: String,
+    val mosquePrayersCountLabel: String,
+    val sunriseMarkerLabel: String,
+    val newGoalAchievedTitle: String,
+    val acknowledgeGreat: String,
+    val myGoalsTitle: String,
+    val addGoal: String,
+    val editGoal: String,
+    val deleteGoal: String,
+    val goalTitleLabel: String,
+    val goalTitlePlaceholder: String,
+    val goalTypeLabel: String,
+    val goalTargetLabel: String,
+    val goalSelectTaskLabel: String,
+    val goalTemplatesLabel: String,
+    val milestonesTitle: String,
+    val unlockedLabel: String,
+    val inProgressLabel: String,
+    val goalReachedBadge: String,
+    val noGoalsHint: String,
+    val unifiedCompletedLabel: String,
+    val toastGoalSaved: String,
+    val toastGoalDeleted: String,
+    val toastGoalValidation: String,
+    val addChoiceTitle: String,
+    val recurringTaskOption: String,
+    val recurringTaskDesc: String,
+    val oneTimeTaskOption: String,
+    val oneTimeTaskDesc: String,
+    val oneTimeLibraryTitle: String,
+    val oneTimeLibrarySubtitle: String,
+    val addNewOneTimePreset: String,
+    val oneTimePresetTitleHint: String,
+    val oneTimeIncludeTime: String,
+    val oneTimeAddAndAttach: String,
+    val oneTimeEmptyLibrary: String,
+    val oneTimeBadge: String,
+    val addedToDayPill: String,
+    val tapToAddToDay: String,
+    val toastOneTimeAttached: String,
+    val toastOneTimeDetached: String,
+    val toastOneTimePresetAdded: String,
+    val toastOneTimePresetDeleted: String,
+    val toastOneTimePresetValidation: String,
+    val recurrenceLabel: String,
+    val recurrenceWeekdays: String,
+    val recurrenceEveryNDays: String,
+    val recurrenceDateRange: String,
+    val everyNDaysLabel: String,
+    val everyNDaysUnit: String,
+    val startDateLabel: String,
+    val endDateLabel: String,
+    val hasEndDateLabel: String,
+    val dateRangeWeekdaysFilter: String,
+    val allDaysInRange: String,
+    val toastInvalidDateRange: String
+) {
+    fun prayerName(key: PrayerKey): String = when (key) {
+        PrayerKey.FAJR -> if (isArabic) "الفجر" else "Fajr"
+        PrayerKey.SUNRISE -> if (isArabic) "الشروق" else "Sunrise"
+        PrayerKey.DHUHR -> if (isArabic) "الظهر" else "Dhuhr"
+        PrayerKey.ASR -> if (isArabic) "العصر" else "Asr"
+        PrayerKey.MAGHRIB -> if (isArabic) "المغرب" else "Maghrib"
+        PrayerKey.ISHA -> if (isArabic) "العشاء" else "Isha"
+    }
+
+    fun categoryName(category: TaskCategory): String = when (category) {
+        TaskCategory.WORSHIP -> if (isArabic) "عبادة" else "Worship"
+        TaskCategory.WORK -> if (isArabic) "عمل" else "Work"
+        TaskCategory.STUDY -> if (isArabic) "علم" else "Study"
+        TaskCategory.HEALTH -> if (isArabic) "صحة" else "Health"
+        TaskCategory.FAMILY -> if (isArabic) "عائلة" else "Family"
+        TaskCategory.PERSONAL -> if (isArabic) "شخصي" else "Personal"
+    }
+
+    fun methodName(method: CalculationMethod): String = when (method) {
+        CalculationMethod.MAKKAH -> if (isArabic) "أم القرى (مكة +90 د)" else "Umm al-Qura (Makkah +90m)"
+        CalculationMethod.MWL -> if (isArabic) "رابطة العالم الإسلامي" else "Muslim World League"
+        CalculationMethod.EGYPT -> if (isArabic) "الهيئة المصرية العامة" else "Egyptian General Authority"
+        CalculationMethod.KARACHI -> if (isArabic) "جامعة كراتشي" else "Univ. of Islamic Sciences, Karachi"
+        CalculationMethod.TEHRAN -> if (isArabic) "طهران" else "Tehran (Inst. of Geophysics)"
+        CalculationMethod.ISNA -> if (isArabic) "إسنا (أمريكا الشمالية)" else "ISNA (North America)"
+        CalculationMethod.CUSTOM -> if (isArabic) "مخصص (زوايا)" else "Custom Angles"
+    }
+
+    fun weekStartName(day: WeekStartDay): String = when (day) {
+        WeekStartDay.SATURDAY -> if (isArabic) "السبت" else "Saturday"
+        WeekStartDay.SUNDAY -> if (isArabic) "الأحد" else "Sunday"
+        WeekStartDay.MONDAY -> if (isArabic) "الاثنين" else "Monday"
+    }
+
+    fun shortWeekdayName(jsDayIndex: Int): String = when (jsDayIndex) {
+        0 -> if (isArabic) "أحد" else "Sun"
+        1 -> if (isArabic) "إثن" else "Mon"
+        2 -> if (isArabic) "ثلا" else "Tue"
+        3 -> if (isArabic) "أرب" else "Wed"
+        4 -> if (isArabic) "خمي" else "Thu"
+        5 -> if (isArabic) "جمع" else "Fri"
+        else -> if (isArabic) "سبت" else "Sat"
+    }
+
+    fun prayerPeriodName(preset: PrayerPeriodPreset): String = when (preset) {
+        PrayerPeriodPreset.FAJR_DHUHR -> if (isArabic) "الفجر – الظهر" else "Fajr – Dhuhr"
+        PrayerPeriodPreset.DHUHR_ASR -> if (isArabic) "الظهر – العصر" else "Dhuhr – Asr"
+        PrayerPeriodPreset.ASR_MAGHRIB -> if (isArabic) "العصر – المغرب" else "Asr – Maghrib"
+        PrayerPeriodPreset.MAGHRIB_ISHA -> if (isArabic) "المغرب – العشاء" else "Maghrib – Isha"
+        PrayerPeriodPreset.ISHA_MIDNIGHT -> if (isArabic) "العشاء – منتصف الليل" else "Isha – 24:00"
+    }
+
+    fun prayerModeName(mode: PrayerMode): String = when (mode) {
+        PrayerMode.AUTO -> prayerModeAuto
+        PrayerMode.MANUAL -> prayerModeManual
+    }
+
+    fun asrName(method: AsrMethod): String = when (method) {
+        AsrMethod.SHAFI -> asrShafi
+        AsrMethod.HANAFI -> asrHanafi
+    }
+
+    fun offsetText(prayer: PrayerKey, direction: PrayerOffsetDirection, offsetMinutes: Int): String {
+        val pName = prayerName(prayer)
+        return if (offsetMinutes == 0) {
+            if (isArabic) "عند $pName" else "At $pName"
+        } else if (direction == PrayerOffsetDirection.BEFORE) {
+            if (isArabic) "قبل $pName بـ $offsetMinutes د" else "${offsetMinutes}m before $pName"
+        } else {
+            if (isArabic) "بعد $pName بـ $offsetMinutes د" else "${offsetMinutes}m after $pName"
+        }
+    }
+
+    fun goalMetricName(type: GoalMetricType): String = when (type) {
+        GoalMetricType.DAILY_MOSQUE_PRAYERS -> if (isArabic) "صلوات المسجد يومياً" else "Daily Mosque Prayers"
+        GoalMetricType.WEEKLY_MOSQUE_PRAYERS -> if (isArabic) "صلوات المسجد أسبوعياً" else "Weekly Mosque Prayers"
+        GoalMetricType.DAILY_COMPLETION_PERCENT -> if (isArabic) "نسبة الإنجاز اليومي %" else "Daily Completion %"
+        GoalMetricType.STREAK_DAYS -> if (isArabic) "أيام السلسلة المتتالية" else "Consistency Streak Days"
+        GoalMetricType.SPECIFIC_TASK_WEEKLY -> if (isArabic) "مهمة محددة أسبوعياً" else "Specific Task Weekly"
+    }
+
+    fun locale(): Locale = if (isArabic) Locale("ar") else Locale.ENGLISH
+
+    fun defaultOneTimePresets(): List<OneTimeTaskPreset> = listOf(
+        OneTimeTaskPreset(
+            id = "preset_fasting",
+            title = if (isArabic) "صيام" else "Fasting",
+            category = TaskCategory.WORSHIP,
+            colorHex = TaskCategory.WORSHIP.defaultColorHex
+        ),
+        OneTimeTaskPreset(
+            id = "preset_charity",
+            title = if (isArabic) "صدقة" else "Charity",
+            category = TaskCategory.WORSHIP,
+            colorHex = "#2F855A"
+        ),
+        OneTimeTaskPreset(
+            id = "preset_family_visit",
+            title = if (isArabic) "زيارة عائلية" else "Family Visit",
+            category = TaskCategory.FAMILY,
+            colorHex = TaskCategory.FAMILY.defaultColorHex
+        )
+    )
+
+    fun recurrenceSummary(task: ScheduledTask, orderedWeekDays: List<Int>): String {
+        val sep = if (isArabic) "، " else ", "
+        return when (task.recurrenceType) {
+            RecurrenceType.ONE_TIME -> {
+                val datePart = task.specificDateIso.orEmpty()
+                if (datePart.isNotEmpty()) "$oneTimeBadge ($datePart)" else oneTimeBadge
+            }
+            RecurrenceType.WEEKDAYS -> {
+                if (task.days.isEmpty() || task.days.size == 7) {
+                    everyDayLabel
+                } else {
+                    orderedWeekDays
+                        .filter { it in task.days }
+                        .joinToString(sep) { shortWeekdayName(it) }
+                }
+            }
+            RecurrenceType.EVERY_N_DAYS -> {
+                val n = task.intervalDays.coerceAtLeast(2)
+                val base = if (isArabic) "كل $n أيام" else "Every $n days"
+                val endPart = task.endDateIso?.let { if (isArabic) " حتى $it" else " until $it" }.orEmpty()
+                "$base$endPart"
+            }
+            RecurrenceType.DATE_RANGE -> {
+                val start = task.startDateIso.orEmpty()
+                val end = task.endDateIso.orEmpty()
+                val rangeStr = if (start.isNotEmpty() && end.isNotEmpty()) "$start → $end" else start
+                val daysPart = if (task.days.isEmpty() || task.days.size == 7) {
+                    ""
+                } else {
+                    " · " + orderedWeekDays.filter { it in task.days }.joinToString(sep) { shortWeekdayName(it) }
+                }
+                "$rangeStr$daysPart"
+            }
+        }
+    }
+
+    companion object {
+        fun resolve(languageMode: LanguageMode): AppStrings {
+            val useArabic = when (languageMode) {
+                LanguageMode.ARABIC -> true
+                LanguageMode.ENGLISH -> false
+                LanguageMode.SYSTEM -> Locale.getDefault().language == "ar"
+            }
+            return if (useArabic) ArabicStrings else EnglishStrings
+        }
+
+        val ArabicStrings = AppStrings(
+            isArabic = true,
+            appTitle = "ميقات",
+            navSchedule = "الجدول",
+            navStats = "الإحصائيات",
+            navSettings = "الإعدادات",
+            nextPrayerLabel = "الصلاة القادمة",
+            remainingLabel = "المتبقي",
+            todayButton = "اليوم",
+            prevWeekDesc = "الأسبوع السابق",
+            nextWeekDesc = "الأسبوع التالي",
+            viewTimeline = "الخط الأفقي",
+            viewVertical = "القائمة العمودية",
+            editScheduleMode = "تعديل الجدول",
+            doneEditingMode = "إنهاء التعديل",
+            modeHintNormal = "اضغط على الصلاة أو المهمة لتسجيل الإنجاز",
+            modeHintEditing = "اضغط للتعديل أو رتّب مهامك",
+            addTask = "إضافة",
+            editTask = "تعديل",
+            manageWeeklyTasks = "إدارة المهام",
+            duplicateTask = "تكرار",
+            deleteTask = "حذف",
+            save = "حفظ",
+            cancel = "إلغاء",
+            confirm = "تأكيد",
+            close = "إغلاق",
+            taskTitleLabel = "العنوان",
+            taskTitlePlaceholder = "مثال: محاضرة / ورد القرآن الكريم",
+            taskNotesLabel = "ملاحظات",
+            taskNotesPlaceholder = "تفاصيل إضافية اختيارية...",
+            categoryLabel = "التصنيف",
+            taskColorLabel = "اللون",
+            repeatDaysLabel = "الأيام",
+            selectAllDays = "كل الأيام",
+            scheduleModeLabel = "النوع",
+            modeFixed = "بوقت محدد",
+            modePrayerLinked = "مرتبطة بالصلاة",
+            modeUntimed = "بدون وقت",
+            prayerPeriodLabel = "تعبئة سريعة حسب فترة الصلاة",
+            startTimeLabel = "وقت البدء",
+            durationLabel = "المدة",
+            minutesShort = "د",
+            hoursShort = "س",
+            linkedPrayerLabel = "الصلاة المرجعية",
+            beforePrayer = "قبل الصلاة",
+            afterPrayer = "بعد الصلاة",
+            offsetMinutesLabel = "الفارق الزمني (دقيقة)",
+            resolvedTimePreview = "الموعد المحسوب",
+            midnightClampedNote = "تم ضبط الوقت عند حدود اليوم (00:00 – 24:00)",
+            untimedSectionTitle = "مهام بدون وقت محدد",
+            prayersSectionTitle = "الصلوات في المسجد",
+            scheduledSectionTitle = "جدول اليوم",
+            moveUpDesc = "تحريك للأعلى",
+            moveDownDesc = "تحريك للأسفل",
+            emptyDayTitle = "لا توجد مهام مضافة لهذا اليوم",
+            emptyDaySubtitle = "سجّل صلواتك في المسجد أو أضف مهام بوقت أو بدون وقت من زر الإضافة",
+            emptyPastWeekTitle = "لا يوجد سجل محفوظ لهذا الأسبوع",
+            emptyPastWeekSubtitle = "الأسابيع الماضية التي لم يتم حفظ جدول لها تبقى فارغة",
+            emptyTemplatesTitle = "لا توجد مهام مسجلة بعد",
+            archivedWeekBanner = "أسبوع مؤرشف (للقراءة فقط)",
+            zoomLabel = "التكبير",
+            zoomInDesc = "تكبير الخط الزمني",
+            zoomOutDesc = "تصغير الخط الزمني",
+            jumpToNow = "الآن",
+            nowLabel = "الآن",
+            untimedLabel = "بدون وقت",
+            dailyTaskHint = "مهمة بدون وقت محدد — يمكنك تحديد أيام معينة من الأسبوع أو اختيار كل الأيام.",
+            everyDayLabel = "كل الأيام",
+            addDailyTask = "إضافة مهمة",
+            emptyDailyTasksHint = "أضف مهام بدون وقت محدد لتظهر في أسفل قائمة الأيام المختارة",
+            commitmentsGroupTitle = "الجدول اليومي",
+            dailyProgressTitle = "إنجاز اليوم (الصلوات والمهام)",
+            moreDetails = "تفاصيل إضافية",
+            lessDetails = "إخفاء التفاصيل",
+            statsTodaySummaryTitle = "ملخص اليوم",
+            statsDailyScoreLabel = "مؤشر اليوم",
+            statsOverviewTitle = "الإنجازات والتقدم",
+            statsTasksDone = "إجمالي المهام",
+            statsPrayersDone = "صلوات المسجد",
+            statsActiveStreak = "السلسلة الحالية",
+            daysUnit = "أيام",
+            statsPrayerVsTaskTitle = "توازن الصلوات والمهام",
+            statsWeeklyChartTitle = "ملخص الأسبوع",
+            statsTodayPrayersTitle = "صلوات اليوم",
+            statsCategoriesTitle = "توزيع التصنيفات",
+            openCalendarDesc = "فتح التقويم",
+            pastDayBadge = "يوم سابق (قابل للتعديل)",
+            statsTimeframeWeek = "أسبوع",
+            statsTimeframeMonth = "شهر",
+            statsTimeframeYear = "سنة",
+            statsTimeframeAll = "الكل",
+            statsPerfectDays = "أيام مكتملة",
+            statsActiveDays = "أيام نشطة",
+            statsBestStreak = "أطول سلسلة",
+            statsCalendarTitle = "التقويم الشهري",
+            statsYearHeatmapTitle = "خريطة النشاط السنوي",
+            statsMonthlyTrendTitle = "نتائج الأشهر",
+            statsYearlyTrendTitle = "نتائج السنوات",
+            statsTaskConsistencyTitle = "نتائج المهام والالتزامات",
+            statsHeatmapLess = "أقل",
+            statsHeatmapMore = "أكثر",
+            dayDetailOpenInSchedule = "فتح في الجدول",
+            calendarPickMonthYear = "اختر الشهر والسنة",
+            calendarTapDayHint = "اضغط على أي يوم لعرض نتائجه أو تعديلها",
+            statsNoTasksYet = "أضف التزامات أو مهمات يومية لمتابعة نتائجك هنا",
+            settingsAppearanceTitle = "اللغة والمظهر",
+            settingsLanguage = "لغة التطبيق",
+            langSystem = "حسب النظام",
+            langArabic = "العربية",
+            langEnglish = "English",
+            settingsTheme = "السمة",
+            themeSystem = "تلقائي",
+            themeLight = "فاتح",
+            themeDark = "داكن",
+            accentColorLabel = "اللون الرئيسي للتطبيق",
+            settingsCalendarTitle = "التقويم والساعة",
+            weekStartLabel = "بداية الأسبوع",
+            timeFormatLabel = "تنسيق الساعة",
+            format24h = "24 ساعة",
+            format12h = "12 ساعة",
+            settingsDefaultView = "العرض الافتراضي للجدول",
+            settingsTimelineHeight = "ارتفاع الخط الزمني",
+            settingsTimelineRange = "نطاق ساعات الخط الزمني",
+            settingsLocationTitle = "الموقع الجغرافي",
+            detectGpsButton = "تحديد موقعي تلقائياً",
+            cityPresetsLabel = "مدن سريعة",
+            latitudeLabel = "خط العرض",
+            longitudeLabel = "خط الطول",
+            timezoneLabel = "فرق التوقيت (UTC)",
+            applyCoordsButton = "تطبيق الإحداثيات",
+            settingsPrayerCalcTitle = "مواقيت الصلاة",
+            prayerModeLabel = "طريقة تحديد المواقيت",
+            prayerModeAuto = "حساب تلقائي دون اتصال",
+            prayerModeManual = "أوقات يدوية مخصصة",
+            manualPrayersHint = "اضغط على أي وقت لتعديله يدوياً (HH:mm):",
+            calcMethodLabel = "طريقة الحساب",
+            asrMethodLabel = "مذهب العصر",
+            asrShafi = "الجمهور (الشافعي/المالكي/الحنبلي)",
+            asrHanafi = "الحنفي",
+            fajrAngleLabel = "زاوية الفجر (°)",
+            ishaAngleLabel = "زاوية العشاء (°)",
+            settingsRemindersTitle = "التنبيهات والتذكير",
+            prayerRemindersToggle = "تنبيه قبل الصلوات",
+            taskRemindersToggle = "تنبيه قبل المهام المجدولة",
+            leadTimeLabel = "التذكير قبل الموعد بـ",
+            settingsBackupTitle = "النسخ الاحتياطي والبيانات",
+            exportJsonButton = "تصدير نسخة JSON",
+            importJsonButton = "استيراد نسخة JSON (v3/v4)",
+            resetDataButton = "إعادة تعيين جميع البيانات",
+            resetConfirmTitle = "تأكيد إعادة التعيين",
+            resetConfirmBody = "سيتم حذف جميع المهام والسجلات والأسابيع المؤرشفة وإعادة الإعدادات الافتراضية. هل أنت متأكد؟",
+            toastTaskSaved = "تم الحفظ بنجاح",
+            toastTaskDuplicated = "تم التكرار",
+            toastTaskDeleted = "تم الحذف",
+            toastTaskValidation = "يرجى إدخال العنوان واختيار يوم واحد على الأقل",
+            toastLocationUpdated = "تم تحديث الموقع ومواقيت الصلاة",
+            toastLocationDenied = "تم رفض إذن الموقع؛ يمكنك اختيار مدينة أو إدخال الإحداثيات يدوياً",
+            toastLocationUnavailable = "تعذر الحصول على الموقع الحالي حالياً",
+            toastExportSuccess = "تم تصدير النسخة الاحتياطية بنجاح",
+            toastExportCanceled = "تم إلغاء التصدير",
+            toastImportSuccess = "تم استيراد البيانات واستعادتها بنجاح",
+            toastImportFailed = "ملف النسخ الاحتياطي غير صالح أو تالف",
+            toastImportCanceled = "تم إلغاء الاستيراد",
+            toastResetDone = "تمت إعادة تعيين البيانات",
+            toastInvalidCoords = "يرجى إدخال إحداثيات وفرق توقيت صحيحين",
+            toastReminderPermissionDenied = "فعّل إذن الإشعارات لاستلام التنبيهات",
+            inMosqueLabel = "في المسجد",
+            prayerInMosqueSubtitle = "هل صليت في المسجد؟",
+            prayersAutoNote = "تُحدَّث تلقائياً من إعدادات المواقيت",
+            mosquePrayersCountLabel = "في المسجد",
+            sunriseMarkerLabel = "وقت الشروق",
+            newGoalAchievedTitle = "هدف جديد تم إنجازه!",
+            acknowledgeGreat = "رائع!",
+            myGoalsTitle = "أهدافي",
+            addGoal = "إضافة هدف",
+            editGoal = "تعديل الهدف",
+            deleteGoal = "حذف الهدف",
+            goalTitleLabel = "عنوان الهدف",
+            goalTitlePlaceholder = "مثال: الصلوات الخمس في المسجد",
+            goalTypeLabel = "نوع المقياس",
+            goalTargetLabel = "الهدف المطلوب",
+            goalSelectTaskLabel = "اختر المهمة",
+            goalTemplatesLabel = "قوالب سريعة",
+            milestonesTitle = "الأوسمة والمراحل",
+            unlockedLabel = "مكتمل",
+            inProgressLabel = "قيد التقدم",
+            goalReachedBadge = "تحقق الهدف",
+            noGoalsHint = "أضف هدفاً شخصياً لمتابعة تقدمك وتشجيعك يومياً",
+            unifiedCompletedLabel = "إجمالي الإنجاز",
+            toastGoalSaved = "تم حفظ الهدف",
+            toastGoalDeleted = "تم حذف الهدف",
+            toastGoalValidation = "يرجى إدخال عنوان صحيح للهدف",
+            addChoiceTitle = "ماذا تريد أن تضيف؟",
+            recurringTaskOption = "مهمة متكررة",
+            recurringTaskDesc = "تتكرر أسبوعياً، كل عدة أيام، أو خلال فترة عمل محددة",
+            oneTimeTaskOption = "مهمة مرة واحدة",
+            oneTimeTaskDesc = "اختر من قائمتك الخاصة لهذا اليوم فقط (مثل: صيام)",
+            oneTimeLibraryTitle = "مهام المرة الواحدة",
+            oneTimeLibrarySubtitle = "قائمة خاصة مستقلّة — اضغط على أي عنصر لإضافته أو إزالته من هذا اليوم",
+            addNewOneTimePreset = "إضافة عنصر جديد للقائمة",
+            oneTimePresetTitleHint = "مثال: صيام، صدقة، قضاء مشوار...",
+            oneTimeIncludeTime = "تحديد وقت معيّن",
+            oneTimeAddAndAttach = "حفظ وإضافة لليوم",
+            oneTimeEmptyLibrary = "القائمة الخاصة فارغة. أضف مهاماً مثل (صيام) لتستخدمها في أي يوم.",
+            oneTimeBadge = "مرة واحدة",
+            addedToDayPill = "مضافة لليوم",
+            tapToAddToDay = "إضافة لليوم",
+            toastOneTimeAttached = "تمت الإضافة لهذا اليوم",
+            toastOneTimeDetached = "تمت الإزالة من هذا اليوم",
+            toastOneTimePresetAdded = "تمت إضافة العنصر لقائمة المرة الواحدة",
+            toastOneTimePresetDeleted = "تم حذف العنصر من القائمة",
+            toastOneTimePresetValidation = "يرجى إدخال اسم المهمة",
+            recurrenceLabel = "نمط التكرار",
+            recurrenceWeekdays = "أيام الأسبوع",
+            recurrenceEveryNDays = "كل عدة أيام",
+            recurrenceDateRange = "فترة محددة",
+            everyNDaysLabel = "تتكرر كل",
+            everyNDaysUnit = "أيام",
+            startDateLabel = "تاريخ البداية",
+            endDateLabel = "تاريخ النهاية",
+            hasEndDateLabel = "تحديد تاريخ انتهاء (اختياري)",
+            dateRangeWeekdaysFilter = "الأيام داخل الفترة",
+            allDaysInRange = "جميع أيام الفترة",
+            toastInvalidDateRange = "تاريخ النهاية يجب أن يكون مساوياً لتاريخ البداية أو بعده"
+        )
+
+        val EnglishStrings = AppStrings(
+            isArabic = false,
+            appTitle = "Meeqat",
+            navSchedule = "Schedule",
+            navStats = "Statistics",
+            navSettings = "Settings",
+            nextPrayerLabel = "Next Prayer",
+            remainingLabel = "Remaining",
+            todayButton = "Today",
+            prevWeekDesc = "Previous week",
+            nextWeekDesc = "Next week",
+            viewTimeline = "Timeline",
+            viewVertical = "Vertical",
+            editScheduleMode = "Edit Mode",
+            doneEditingMode = "Done",
+            modeHintNormal = "Tap a prayer or task to mark completed",
+            modeHintEditing = "Tap to edit or reorder tasks",
+            addTask = "Add",
+            editTask = "Edit",
+            manageWeeklyTasks = "Manage Tasks",
+            duplicateTask = "Duplicate",
+            deleteTask = "Delete",
+            save = "Save",
+            cancel = "Cancel",
+            confirm = "Confirm",
+            close = "Close",
+            taskTitleLabel = "Title",
+            taskTitlePlaceholder = "e.g. Lecture / Quran Reading",
+            taskNotesLabel = "Notes",
+            taskNotesPlaceholder = "Optional details or checklist...",
+            categoryLabel = "Category",
+            taskColorLabel = "Color",
+            repeatDaysLabel = "Days",
+            selectAllDays = "All",
+            scheduleModeLabel = "Type",
+            modeFixed = "Timed",
+            modePrayerLinked = "By Prayer",
+            modeUntimed = "No Time",
+            prayerPeriodLabel = "Quick Fill by Prayer Period",
+            startTimeLabel = "Start Time",
+            durationLabel = "Duration",
+            minutesShort = "m",
+            hoursShort = "h",
+            linkedPrayerLabel = "Reference Prayer",
+            beforePrayer = "Before",
+            afterPrayer = "After",
+            offsetMinutesLabel = "Offset (minutes)",
+            resolvedTimePreview = "Computed Time",
+            midnightClampedNote = "Adjusted to fit within day boundaries (00:00 – 24:00)",
+            untimedSectionTitle = "Flexible Tasks (No Time)",
+            prayersSectionTitle = "Mosque Prayers",
+            scheduledSectionTitle = "Daily Schedule",
+            moveUpDesc = "Move up",
+            moveDownDesc = "Move down",
+            emptyDayTitle = "No tasks added for this day",
+            emptyDaySubtitle = "Log your Mosque prayers above or tap Add to create timed or untimed tasks",
+            emptyPastWeekTitle = "No snapshot recorded for this week",
+            emptyPastWeekSubtitle = "Unvisited past weeks remain clean without retroactive schedules",
+            emptyTemplatesTitle = "No tasks saved yet",
+            archivedWeekBanner = "Archived Week (Read-Only)",
+            zoomLabel = "Zoom",
+            zoomInDesc = "Zoom in timeline",
+            zoomOutDesc = "Zoom out timeline",
+            jumpToNow = "Now",
+            nowLabel = "Now",
+            untimedLabel = "No time",
+            dailyTaskHint = "No fixed time — choose specific weekdays or select All for every day.",
+            everyDayLabel = "Every day",
+            addDailyTask = "Add Task",
+            emptyDailyTasksHint = "Add untimed tasks to appear at the bottom of your chosen weekdays",
+            commitmentsGroupTitle = "Daily Schedule",
+            dailyProgressTitle = "Today's Progress (Prayers & Tasks)",
+            moreDetails = "More details",
+            lessDetails = "Hide details",
+            statsTodaySummaryTitle = "Today's Summary",
+            statsDailyScoreLabel = "Daily Score",
+            statsOverviewTitle = "Achievements & Progress",
+            statsTasksDone = "Total Tasks",
+            statsPrayersDone = "Mosque Prayers",
+            statsActiveStreak = "Current Streak",
+            daysUnit = "days",
+            statsPrayerVsTaskTitle = "Prayer vs. Task Balance",
+            statsWeeklyChartTitle = "Weekly Breakdown",
+            statsTodayPrayersTitle = "Today's Prayers",
+            statsCategoriesTitle = "By Category",
+            openCalendarDesc = "Open calendar",
+            pastDayBadge = "Past day (editable)",
+            statsTimeframeWeek = "Week",
+            statsTimeframeMonth = "Month",
+            statsTimeframeYear = "Year",
+            statsTimeframeAll = "All",
+            statsPerfectDays = "Perfect Days",
+            statsActiveDays = "Active Days",
+            statsBestStreak = "Best Streak",
+            statsCalendarTitle = "Monthly Calendar",
+            statsYearHeatmapTitle = "Year Activity Heatmap",
+            statsMonthlyTrendTitle = "Monthly Results",
+            statsYearlyTrendTitle = "Yearly Results",
+            statsTaskConsistencyTitle = "Task & Commitment Results",
+            statsHeatmapLess = "Less",
+            statsHeatmapMore = "More",
+            dayDetailOpenInSchedule = "Open in Schedule",
+            calendarPickMonthYear = "Choose Month & Year",
+            calendarTapDayHint = "Tap any day to view or update its results",
+            statsNoTasksYet = "Add commitments or daily tasks to see results here",
+            settingsAppearanceTitle = "Language & Appearance",
+            settingsLanguage = "App Language",
+            langSystem = "System",
+            langArabic = "العربية",
+            langEnglish = "English",
+            settingsTheme = "Theme",
+            themeSystem = "System",
+            themeLight = "Light",
+            themeDark = "Dark",
+            accentColorLabel = "App Accent Color",
+            settingsCalendarTitle = "Calendar & Clock",
+            weekStartLabel = "Week Starts On",
+            timeFormatLabel = "Clock Format",
+            format24h = "24-Hour",
+            format12h = "12-Hour",
+            settingsDefaultView = "Default Schedule View",
+            settingsTimelineHeight = "Timeline Height",
+            settingsTimelineRange = "Timeline Hour Range",
+            settingsLocationTitle = "Location & Coordinates",
+            detectGpsButton = "Detect Current Location",
+            cityPresetsLabel = "Quick City Presets",
+            latitudeLabel = "Latitude",
+            longitudeLabel = "Longitude",
+            timezoneLabel = "UTC Offset (hrs)",
+            applyCoordsButton = "Apply Coordinates",
+            settingsPrayerCalcTitle = "Prayer Times",
+            prayerModeLabel = "Prayer Times Mode",
+            prayerModeAuto = "Offline Auto Calculation",
+            prayerModeManual = "Manual Times",
+            manualPrayersHint = "Adjust any prayer time manually (HH:mm):",
+            calcMethodLabel = "Calculation Method",
+            asrMethodLabel = "Asr Juristic Method",
+            asrShafi = "Standard (Shafi/Maliki/Hanbali)",
+            asrHanafi = "Hanafi",
+            fajrAngleLabel = "Fajr Angle (°)",
+            ishaAngleLabel = "Isha Angle (°)",
+            settingsRemindersTitle = "Reminders & Notifications",
+            prayerRemindersToggle = "Prayer Reminders",
+            taskRemindersToggle = "Task Reminders",
+            leadTimeLabel = "Remind Before",
+            settingsBackupTitle = "Backup & Data",
+            exportJsonButton = "Export JSON Backup",
+            importJsonButton = "Import JSON (v3/v4)",
+            resetDataButton = "Reset All Data",
+            resetConfirmTitle = "Reset All Data?",
+            resetConfirmBody = "This will remove all tasks, records, and archived week snapshots and restore defaults. Continue?",
+            toastTaskSaved = "Saved",
+            toastTaskDuplicated = "Duplicated",
+            toastTaskDeleted = "Deleted",
+            toastTaskValidation = "Enter a title and select at least one day",
+            toastLocationUpdated = "Location and prayer times updated",
+            toastLocationDenied = "Location permission denied; choose a city preset or enter coordinates manually",
+            toastLocationUnavailable = "Unable to detect location right now",
+            toastExportSuccess = "Backup exported successfully",
+            toastExportCanceled = "Backup export canceled",
+            toastImportSuccess = "Backup imported and restored",
+            toastImportFailed = "Invalid or corrupted backup file",
+            toastImportCanceled = "Backup import canceled",
+            toastResetDone = "All data reset to defaults",
+            toastInvalidCoords = "Please enter valid coordinates and UTC offset",
+            toastReminderPermissionDenied = "Enable notification permission to receive reminders",
+            inMosqueLabel = "In Mosque",
+            prayerInMosqueSubtitle = "Prayed in the Mosque?",
+            prayersAutoNote = "Synced automatically from prayer settings",
+            mosquePrayersCountLabel = "in Mosque",
+            sunriseMarkerLabel = "Sunrise",
+            newGoalAchievedTitle = "New Goal Achieved!",
+            acknowledgeGreat = "Awesome!",
+            myGoalsTitle = "My Goals",
+            addGoal = "Add Goal",
+            editGoal = "Edit Goal",
+            deleteGoal = "Delete Goal",
+            goalTitleLabel = "Goal Title",
+            goalTitlePlaceholder = "e.g. 5 Prayers in Mosque",
+            goalTypeLabel = "Metric Type",
+            goalTargetLabel = "Target",
+            goalSelectTaskLabel = "Select Task",
+            goalTemplatesLabel = "Quick Templates",
+            milestonesTitle = "Milestones & Badges",
+            unlockedLabel = "Unlocked",
+            inProgressLabel = "In Progress",
+            goalReachedBadge = "Goal Reached",
+            noGoalsHint = "Add a personal goal to track your progress and stay motivated",
+            unifiedCompletedLabel = "Total Completed",
+            toastGoalSaved = "Goal saved",
+            toastGoalDeleted = "Goal deleted",
+            toastGoalValidation = "Please enter a valid goal title",
+            addChoiceTitle = "What would you like to add?",
+            recurringTaskOption = "Recurring Task",
+            recurringTaskDesc = "Repeats weekly, every N days, or during a work period",
+            oneTimeTaskOption = "One-Time Task",
+            oneTimeTaskDesc = "Pick from your special list for this day only (e.g. Fasting)",
+            oneTimeLibraryTitle = "One-Time Tasks",
+            oneTimeLibrarySubtitle = "Dedicated standalone list — tap any item to attach or remove it for this day",
+            addNewOneTimePreset = "Add New Item to List",
+            oneTimePresetTitleHint = "e.g. Fasting, Charity, Errand...",
+            oneTimeIncludeTime = "Set specific time",
+            oneTimeAddAndAttach = "Save & Add to Day",
+            oneTimeEmptyLibrary = "Your special list is empty. Add items like Fasting to reuse anytime.",
+            oneTimeBadge = "One-time",
+            addedToDayPill = "Added today",
+            tapToAddToDay = "Add to day",
+            toastOneTimeAttached = "Added to this day",
+            toastOneTimeDetached = "Removed from this day",
+            toastOneTimePresetAdded = "Added to one-time list",
+            toastOneTimePresetDeleted = "Removed from one-time list",
+            toastOneTimePresetValidation = "Please enter a task title",
+            recurrenceLabel = "Repeat Pattern",
+            recurrenceWeekdays = "Weekdays",
+            recurrenceEveryNDays = "Every N Days",
+            recurrenceDateRange = "Date Range",
+            everyNDaysLabel = "Repeat every",
+            everyNDaysUnit = "days",
+            startDateLabel = "Start Date",
+            endDateLabel = "End Date",
+            hasEndDateLabel = "Set end date (optional)",
+            dateRangeWeekdaysFilter = "Days within range",
+            allDaysInRange = "Every day in range",
+            toastInvalidDateRange = "End date must be on or after start date"
+        )
+    }
+}

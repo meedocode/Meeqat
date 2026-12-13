@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#168f79">
+    <link rel="icon" type="image/png" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
+    <title>جدولي | Weekly Grid</title>
+    <link rel="stylesheet" href="css/timeline.css">
+    <link rel="stylesheet" href="css/responsive.css">
+    <link rel="stylesheet" href="css/schedule-modes.css">
+</head>
+<body>
+<div class="app">
+    <header class="topbar">
+        <div><p class="eyebrow">Ù…Ù†Ø¸Ù‘Ù…Ùƒ Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹ÙŠ</p><h1>Ø¬Ø¯ÙˆÙ„ÙŠ</h1></div>
+        <div class="top-actions"><button class="icon-btn" id="statsBtn" title="Ø§Ù„Ø¥Ø­ØµØ§Ø¦ÙŠØ§Øª">â–¥</button><button class="icon-btn" id="settingsBtn" title="Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª">âš™</button></div>
+    </header>
+    <main>
+        <section class="week-heading"><div><p class="eyebrow" id="weekLabel">Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹ Ø§Ù„Ø­Ø§Ù„ÙŠ</p><h2 id="dayTitle">Ø§Ù„Ø£Ø­Ø¯</h2></div><div class="week-heading-actions"><button type="button" class="icon-btn small-icon" id="prevWeekBtn" title="Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹ Ø§Ù„Ø³Ø§Ø¨Ù‚">â€¹</button><button type="button" class="secondary-btn" id="todayWeekBtn">Ø§Ù„ÙŠÙˆÙ…</button><button type="button" class="icon-btn small-icon" id="nextWeekBtn" title="Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹ Ø§Ù„ØªØ§Ù„ÙŠ">â€º</button><div class="date-pill" id="dateLabel"></div></div></section>
+        <nav class="day-strip" id="dayStrip"></nav>
+        <section class="progress-card"><div class="progress-top"><span>Ø¥Ù†Ø¬Ø§Ø² Ø§Ù„ÙŠÙˆÙ…</span><strong id="progressText">0%</strong></div><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><p id="progressCaption">Ù„Ø§ ØªÙˆØ¬Ø¯ Ù…Ù‡Ø§Ù… Ù„Ù‡Ø°Ø§ Ø§Ù„ÙŠÙˆÙ…</p></section>
+        <section class="toolbar"><div><span class="section-kicker">Ø§Ù„Ø¬Ø¯ÙˆÙ„ Ø§Ù„ÙŠÙˆÙ…ÙŠ</span><p class="muted" id="modeHint">Ø§Ø¶ØºØ· Ø¹Ù„Ù‰ Ø§Ù„Ù…Ù‡Ù…Ø© Ù„ØªØ³Ø¬ÙŠÙ„ Ø¥Ù†Ø¬Ø§Ø²Ù‡Ø§</p></div><div class="timeline-tools"><div class="schedule-mode-picker"><button type="button" class="schedule-mode-btn active" id="horizontalModeBtn" title="Ø¬Ø¯ÙˆÙ„ Ø£ÙÙ‚ÙŠ">â”â”</button><button type="button" class="schedule-mode-btn" id="verticalModeBtn" title="Ù‚Ø§Ø¦Ù…Ø© Ø¹Ù…ÙˆØ¯ÙŠØ©">â–¤</button></div><button type="button" class="icon-btn small-icon" id="zoomOutBtn" title="ØªØµØºÙŠØ± Ø§Ù„Ø¬Ø¯ÙˆÙ„">âˆ’</button><strong id="zoomLabel">100%</strong><button type="button" class="icon-btn small-icon" id="zoomInBtn" title="ØªÙƒØ¨ÙŠØ± Ø§Ù„Ø¬Ø¯ÙˆÙ„">ï¼‹</button><button class="primary-btn" id="modeBtn">ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø¬Ø¯ÙˆÙ„</button></div></section>
+        <section class="timeline-card" id="horizontalScheduleCard"><div class="timeline-scroll" id="timelineScroll"><div class="timeline" id="timeline"><div class="timeline-ruler" id="timelineRuler"></div><div class="prayer-layer" id="prayerLayer"></div><div class="task-layer" id="taskLayer"></div><div class="current-time-line" id="currentTimeLine"></div></div></div><div class="timeline-legend"><span><i class="legend-dot pending"></i>ØºÙŠØ± Ù…ÙƒØªÙ…Ù„Ø©</span><span><i class="legend-dot completed"></i>Ù…ÙƒØªÙ…Ù„Ø©</span></div></section>
+        <section class="vertical-list-card" id="verticalScheduleCard" hidden><div class="vertical-task-list" id="verticalTaskList"></div></section>
+        <section class="bottom-actions"><button class="secondary-btn" id="addTaskBtn">ï¼‹ Ø¥Ø¶Ø§ÙØ© Ù…Ù‡Ù…Ø©</button><button class="text-btn" id="templateBtn">Ø¥Ø¯Ø§Ø±Ø© Ø§Ù„Ù…Ù‡Ø§Ù… Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹ÙŠØ©</button></section>
+    </main>
+    <footer class="footer-note">Ø¨ÙŠØ§Ù†Ø§ØªÙƒ Ù…Ø­ÙÙˆØ¸Ø© Ø¹Ù„Ù‰ Ù‡Ø°Ø§ Ø§Ù„Ø¬Ù‡Ø§Ø²</footer>
+</div>
+
+<dialog id="taskDialog" class="dialog"><form id="taskForm">
+    <div class="dialog-head"><div><p class="eyebrow">Ø¥Ø¹Ø¯Ø§Ø¯ Ø§Ù„Ù…Ù‡Ù…Ø©</p><h3 id="taskDialogTitle">Ø¥Ø¶Ø§ÙØ© Ù…Ù‡Ù…Ø©</h3></div><button type="button" class="icon-btn close-dialog">Ã—</button></div>
+    <label for="taskName">Ø§Ø³Ù… Ø§Ù„Ù…Ù‡Ù…Ø©</label><input id="taskName" maxlength="70" placeholder="Ù…Ø«Ù„Ø§Ù‹: Ø§Ù„Ø¬Ø§Ù…Ø¹Ø©" required>
+    <label class="checkbox-row"><input id="taskUntimed" type="checkbox"> Ù…Ù‡Ù…Ø© Ø¨Ø¯ÙˆÙ† ÙˆÙ‚Øª (Ù„Ù„Ù‚Ø§Ø¦Ù…Ø© Ø§Ù„Ø¹Ù…ÙˆØ¯ÙŠØ©)</label>
+    <div class="field-grid" id="taskTimeFields"><div><label for="taskStart">ÙˆÙ‚Øª Ø§Ù„Ø¨Ø¯Ø§ÙŠØ©</label><input id="taskStart" type="time" value="08:00"></div><div><label for="taskEnd">ÙˆÙ‚Øª Ø§Ù„Ù†Ù‡Ø§ÙŠØ©</label><input id="taskEnd" type="time" value="15:00"></div></div>
+    <label for="taskOrder">ØªØ±ØªÙŠØ¨ Ø§Ù„Ù…Ù‡Ù…Ø© ÙÙŠ Ø§Ù„Ù‚Ø§Ø¦Ù…Ø© Ø§Ù„Ø¹Ù…ÙˆØ¯ÙŠØ©</label><input id="taskOrder" type="number" min="0" max="999" step="1" value="0">
+    <label for="taskPrayerPeriod">ØªØ¹ÙŠÙŠÙ† Ø­Ø³Ø¨ ÙØªØ±Ø© Ø§Ù„ØµÙ„Ø§Ø©</label><select id="taskPrayerPeriod"><option value="">ÙŠØ¯ÙˆÙŠ</option><option value="fajr-dhuhr">Ø§Ù„ÙØ¬Ø± â€“ Ø§Ù„Ø¸Ù‡Ø±</option><option value="dhuhr-asr">Ø§Ù„Ø¸Ù‡Ø± â€“ Ø§Ù„Ø¹ØµØ±</option><option value="asr-maghrib">Ø§Ù„Ø¹ØµØ± â€“ Ø§Ù„Ù…ØºØ±Ø¨</option><option value="maghrib-isha">Ø§Ù„Ù…ØºØ±Ø¨ â€“ Ø§Ù„Ø¹Ø´Ø§Ø¡</option><option value="isha-nextfajr">Ø§Ù„Ø¹Ø´Ø§Ø¡ â€“ Ø§Ù„ÙØ¬Ø±</option></select>
+    <label for="taskPrayerRelation">Ù…Ù‡Ù…Ø© Ù…Ø±ØªØ¨Ø·Ø© Ø¨Ø§Ù„ØµÙ„Ø§Ø©</label><select id="taskPrayerRelation"><option value="">ØºÙŠØ± Ù…Ø±ØªØ¨Ø·Ø©</option><option value="before:fajr">Ù‚Ø¨Ù„ Ø§Ù„ÙØ¬Ø±</option><option value="after:fajr">Ø¨Ø¹Ø¯ Ø§Ù„ÙØ¬Ø±</option><option value="before:dhuhr">Ù‚Ø¨Ù„ Ø§Ù„Ø¸Ù‡Ø±</option><option value="after:dhuhr">Ø¨Ø¹Ø¯ Ø§Ù„Ø¸Ù‡Ø±</option><option value="before:asr">Ù‚Ø¨Ù„ Ø§Ù„Ø¹ØµØ±</option><option value="after:asr">Ø¨Ø¹Ø¯ Ø§Ù„Ø¹ØµØ±</option><option value="before:maghrib">Ù‚Ø¨Ù„ Ø§Ù„Ù…ØºØ±Ø¨</option><option value="after:maghrib">Ø¨Ø¹Ø¯ Ø§Ù„Ù…ØºØ±Ø¨</option><option value="before:isha">Ù‚Ø¨Ù„ Ø§Ù„Ø¹Ø´Ø§Ø¡</option><option value="after:isha">Ø¨Ø¹Ø¯ Ø§Ù„Ø¹Ø´Ø§Ø¡</option></select>
+    <label for="taskRelationOffset">Ø§Ù„Ù…Ø³Ø§ÙØ© Ø¨Ø§Ù„Ø¯Ù‚Ø§Ø¦Ù‚ Ø¹Ù† Ø§Ù„ØµÙ„Ø§Ø©</label><input id="taskRelationOffset" type="number" min="0" max="180" step="5" value="15">
+    <label>Ø£ÙŠØ§Ù… Ø§Ù„ØªÙƒØ±Ø§Ø± Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹ÙŠ</label><div class="weekday-picker" id="weekdayPicker"></div>
+    <label for="taskColor">Ù„ÙˆÙ† Ø§Ù„Ù…Ù‡Ù…Ø©</label><input id="taskColor" type="color" value="#5368d8"><label for="taskNote">Ù…Ù„Ø§Ø­Ø¸Ø© (Ø§Ø®ØªÙŠØ§Ø±ÙŠ)</label><textarea id="taskNote" rows="2" placeholder="ØªÙØ§ØµÙŠÙ„ Ø¥Ø¶Ø§ÙÙŠØ©..."></textarea><input type="hidden" id="taskId">
+    <div class="dialog-actions"><button type="button" class="secondary-btn" id="cancelTask">Ø¥Ù„ØºØ§Ø¡</button><button type="submit" class="primary-btn">Ø­ÙØ¸ Ø§Ù„Ù…Ù‡Ù…Ø©</button></div>
+</form></dialog>
+
+<dialog id="settingsDialog" class="dialog wide-dialog"><div class="dialog-head"><div><p class="eyebrow">ØªØ®ØµÙŠØµ Ø§Ù„ØªØ·Ø¨ÙŠÙ‚</p><h3>Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª</h3></div><button class="icon-btn close-dialog">Ã—</button></div>
+    <div class="settings-content"><h4>Ø§Ù„Ù…Ø¸Ù‡Ø±</h4><label for="themeSetting">Ø§Ù„Ø³Ù…Ø©</label><select id="themeSetting"><option value="light">ÙØ§ØªØ­</option><option value="dark">Ø¯Ø§ÙƒÙ†</option><option value="system">Ø­Ø³Ø¨ Ø§Ù„Ø¬Ù‡Ø§Ø²</option></select><label for="accentSetting">Ø§Ù„Ù„ÙˆÙ† Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠ</label><input id="accentSetting" type="color">
+    <div class="divider"></div><h4>Ø§Ù„ØªÙ‚ÙˆÙŠÙ…</h4><label for="weekStartSetting">Ø¨Ø¯Ø§ÙŠØ© Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹</label><select id="weekStartSetting"><option value="0">Ø§Ù„Ø£Ø­Ø¯</option><option value="1">Ø§Ù„Ø§Ø«Ù†ÙŠÙ†</option></select><label for="timeFormatSetting">ØªÙ†Ø³ÙŠÙ‚ Ø§Ù„ÙˆÙ‚Øª</label><select id="timeFormatSetting"><option value="24">24 Ø³Ø§Ø¹Ø©</option><option value="12">12 Ø³Ø§Ø¹Ø©</option></select>
+    <div class="divider"></div><h4>Ø£ÙˆÙ‚Ø§Øª Ø§Ù„ØµÙ„ÙˆØ§Øª</h4><label for="prayerModeSetting">Ø·Ø±ÙŠÙ‚Ø© ØªØ­Ø¯ÙŠØ¯ Ø§Ù„Ø£ÙˆÙ‚Ø§Øª</label><select id="prayerModeSetting"><option value="manual">ÙŠØ¯ÙˆÙŠØ©</option><option value="auto">Ø­Ø³Ø§Ø¨ ØªÙ„Ù‚Ø§Ø¦ÙŠ Ø¯ÙˆÙ† Ø§ØªØµØ§Ù„</option></select>
+    <div id="prayerAutoSettings"><div class="field-grid"><div><label for="latitudeSetting">Ø®Ø· Ø§Ù„Ø¹Ø±Ø¶</label><input id="latitudeSetting" type="number" step="0.0001"></div><div><label for="longitudeSetting">Ø®Ø· Ø§Ù„Ø·ÙˆÙ„</label><input id="longitudeSetting" type="number" step="0.0001"></div></div><label for="calculationMethodSetting">Ø·Ø±ÙŠÙ‚Ø© Ø§Ù„Ø­Ø³Ø§Ø¨</label><select id="calculationMethodSetting"><option value="makkah">Ø£Ù… Ø§Ù„Ù‚Ø±Ù‰</option><option value="egypt">Ø§Ù„Ù‡ÙŠØ¦Ø© Ø§Ù„Ù…ØµØ±ÙŠØ©</option><option value="karachi">Ø¬Ø§Ù…Ø¹Ø© ÙƒØ±Ø§ØªØ´ÙŠ</option><option value="muslim-world">Ø±Ø§Ø¨Ø·Ø© Ø§Ù„Ø¹Ø§Ù„Ù… Ø§Ù„Ø¥Ø³Ù„Ø§Ù…ÙŠ</option><option value="tehran">Ø·Ù‡Ø±Ø§Ù†</option><option value="custom">Ù…Ø®ØµØµ</option></select><button type="button" class="secondary-btn" id="locateBtn">ØªØ­Ø¯ÙŠØ¯ Ø§Ù„Ù…ÙˆÙ‚Ø¹ Ù…Ù† Ù‡Ø°Ø§ Ø§Ù„Ø¬Ù‡Ø§Ø²</button></div>
+    <div id="prayerManualSettings"><p class="muted">Ø§Ù„Ø£ÙˆÙ‚Ø§Øª Ø§Ù„ÙŠØ¯ÙˆÙŠØ© Ø§Ù„Ù…Ø´ØªØ±ÙƒØ© Ù„Ø¬Ù…ÙŠØ¹ Ø£ÙŠØ§Ù… Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹.</p><div id="prayerSettings"></div></div>
+    <div class="divider"></div><h4>Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª</h4><div class="settings-actions"><button class="secondary-btn" id="exportBtn">ØªØµØ¯ÙŠØ± Ù†Ø³Ø®Ø© Ø§Ø­ØªÙŠØ§Ø·ÙŠØ©</button><button class="secondary-btn" id="importBtn">Ø§Ø³ØªÙŠØ±Ø§Ø¯ Ù†Ø³Ø®Ø© Ø§Ø­ØªÙŠØ§Ø·ÙŠØ©</button><input type="file" id="importFile" accept=".json,application/json" hidden><button class="danger-btn" id="resetBtn">Ø¥Ø¹Ø§Ø¯Ø© Ø¶Ø¨Ø· Ø§Ù„ØªØ·Ø¨ÙŠÙ‚</button></div></div>
+    <div class="dialog-actions"><button class="primary-btn close-dialog">Ø¥ØºÙ„Ø§Ù‚</button></div>
+</dialog>
+
+<dialog id="statsDialog" class="dialog"><div class="dialog-head"><div><p class="eyebrow">Ù…ØªØ§Ø¨Ø¹Ø© Ø§Ù„Ø£Ø¯Ø§Ø¡</p><h3>Ø§Ù„Ø¥Ø­ØµØ§Ø¦ÙŠØ§Øª</h3></div><button class="icon-btn close-dialog">Ã—</button></div><div id="statsContent" class="info-body"></div><div class="dialog-actions"><button class="primary-btn close-dialog">Ø¥ØºÙ„Ø§Ù‚</button></div></dialog>
+<dialog id="manageDialog" class="dialog wide-dialog"><div class="dialog-head"><div><p class="eyebrow">Ø¥Ø¯Ø§Ø±Ø© Ø§Ù„Ù‚Ø§Ù„Ø¨</p><h3>Ø§Ù„Ù…Ù‡Ø§Ù… Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹ÙŠØ©</h3></div><button class="icon-btn close-dialog">Ã—</button></div><div id="manageContent" class="info-body"></div><div class="dialog-actions"><button class="primary-btn close-dialog">Ø¥ØºÙ„Ø§Ù‚</button></div></dialog>
+
+<script src="js/state.js"></script><script src="js/storage.js"></script><script src="js/calendar.js"></script><script src="js/prayer-calculator.js"></script><script src="js/tasks.js"></script><script src="js/settings.js"></script><script src="js/statistics.js"></script><script src="js/app.js"></script>
+</body>
+</html>

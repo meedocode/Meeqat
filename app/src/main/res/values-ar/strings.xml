@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ميقات</string>
+    <string name="notification_channel_prayer_name">تنبيهات الصلاة</string>
+    <string name="notification_channel_prayer_desc">إشعارات قبل مواقيت الصلاة اليومية</string>
+    <string name="notification_channel_task_name">تنبيهات المهام</string>
+    <string name="notification_channel_task_desc">تذكيرات للمهام المجدولة اليومية</string>
+</resources>
