@@ -7,4 +7,17 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Meeqat Widget Palette (Light) -->
+    <color name="widget_bg">#FFFAF8F3</color>
+    <color name="widget_surface">#FFF3EFE6</color>
+    <color name="widget_surface_high">#FFEDE8DC</color>
+    <color name="widget_outline">#38C8C1B2</color>
+    <color name="widget_primary">#FF0F5E4B</color>
+    <color name="widget_primary_container">#FFCDEEE2</color>
+    <color name="widget_on_primary_container">#FF03291F</color>
+    <color name="widget_gold">#FFB37618</color>
+    <color name="widget_gold_container">#FFFBE7C6</color>
+    <color name="widget_on_surface">#FF181D1A</color>
+    <color name="widget_on_surface_variant">#FF49534D</color>
 </resources>

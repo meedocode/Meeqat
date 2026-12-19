@@ -5,4 +5,17 @@
     <string name="notification_channel_prayer_desc">Notifications before daily prayer times</string>
     <string name="notification_channel_task_name">Task Reminders</string>
     <string name="notification_channel_task_desc">Reminders for scheduled daily tasks</string>
+
+    <string name="widget_combined_name">Prayer &amp; Tasks</string>
+    <string name="widget_combined_desc">Next prayer countdown, daily prayers, and today\'s tasks together</string>
+    <string name="widget_prayers_name">Prayer Times</string>
+    <string name="widget_prayers_desc">Live countdown to the next prayer and all five daily prayers</string>
+    <string name="widget_checklist_name">Today\'s Checklist</string>
+    <string name="widget_checklist_desc">Mosque prayer status and today\'s scheduled and flexible tasks</string>
+    <string name="widget_progress_name">Daily Progress &amp; Streak</string>
+    <string name="widget_progress_desc">Today\'s completion score, prayer count, and active streak days</string>
+
+    <string name="widget_preview_next_prayer">Next: Asr</string>
+    <string name="widget_preview_tasks">Today\'s Tasks</string>
+    <string name="widget_preview_empty">No tasks for today</string>
 </resources>

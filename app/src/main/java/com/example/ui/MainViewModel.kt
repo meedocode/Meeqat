@@ -42,6 +42,7 @@ import com.example.model.UserGoal
 import com.example.model.WeekSnapshot
 import com.example.model.WeekStartDay
 import com.example.notifications.ReminderScheduler
+import com.example.widget.WidgetUpdater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -372,8 +373,13 @@ class MainViewModel(
 
             if (changed) {
                 repository.saveSettings(updatedSettings)
+                refreshWidgets()
             }
         }
+    }
+
+    private fun refreshWidgets() {
+        WidgetUpdater.refreshAll(getApplication())
     }
 
     private fun emitMessage(message: String) {
@@ -543,6 +549,7 @@ class MainViewModel(
                 completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
                 strings = strings
             )
+            refreshWidgets()
             emitMessage(strings.toastTaskSaved)
         }
         return true
@@ -571,6 +578,7 @@ class MainViewModel(
                     completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
                     strings = strings
                 )
+                refreshWidgets()
                 emitMessage(strings.toastOneTimeDetached)
             } else {
                 val nextSortOrder = (currentAllTasksCache.maxOfOrNull { it.sortOrder } ?: -1) + 1
@@ -600,6 +608,7 @@ class MainViewModel(
                     completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
                     strings = strings
                 )
+                refreshWidgets()
                 emitMessage(strings.toastOneTimeAttached)
             }
         }
@@ -664,8 +673,10 @@ class MainViewModel(
                     completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
                     strings = strings
                 )
+                refreshWidgets()
                 emitMessage(strings.toastOneTimeAttached)
             } else {
+                refreshWidgets()
                 emitMessage(strings.toastOneTimePresetAdded)
             }
         }
@@ -707,6 +718,7 @@ class MainViewModel(
                 completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
                 strings = uiState.value.strings
             )
+            refreshWidgets()
         }
     }
 
@@ -720,6 +732,7 @@ class MainViewModel(
             } else {
                 repository.saveWeekSnapshot(targetWeek, settings)
             }
+            refreshWidgets()
         }
     }
 
@@ -733,6 +746,7 @@ class MainViewModel(
             } else {
                 repository.saveWeekSnapshot(weekStart, uiState.value.settings)
             }
+            refreshWidgets()
         }
     }
 
@@ -755,6 +769,7 @@ class MainViewModel(
             repository.upsertTask(copy)
             val settings = uiState.value.settings
             repository.saveWeekSnapshot(DateUtils.weekStartIso(DateUtils.todayIso(), settings.weekStart), settings)
+            refreshWidgets()
             emitMessage(strings.toastTaskDuplicated)
         }
     }
@@ -770,6 +785,7 @@ class MainViewModel(
                 completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
                 strings = uiState.value.strings
             )
+            refreshWidgets()
             emitMessage(uiState.value.strings.toastTaskDeleted)
         }
     }
@@ -790,6 +806,7 @@ class MainViewModel(
                 DateUtils.weekStartIso(DateUtils.todayIso(), settings.weekStart),
                 settings
             )
+            refreshWidgets()
         }
     }
 
@@ -1088,6 +1105,7 @@ class MainViewModel(
                 completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
                 strings = AppStrings.resolve(newSettings.languageMode)
             )
+            refreshWidgets()
         }
     }
 
@@ -1119,6 +1137,7 @@ class MainViewModel(
                     selectedDateIso = DateUtils.todayIso(),
                     viewWeekStartIso = null
                 )
+                refreshWidgets()
                 emitMessage(strings.toastImportSuccess)
             } else {
                 emitMessage(strings.toastImportFailed)
@@ -1142,6 +1161,7 @@ class MainViewModel(
                 viewWeekStartIso = DateUtils.weekStartIso(DateUtils.todayIso(), seeded.weekStart)
             )
             reminderScheduler.rescheduleReminders(seeded, emptyList(), emptySet(), strings)
+            refreshWidgets()
             emitMessage(strings.toastResetDone)
         }
     }

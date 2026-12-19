@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -65,20 +66,31 @@ import com.example.ui.screens.ScheduleScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.theme.MeeqatTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        const val EXTRA_OPEN_TAB = "com.example.EXTRA_OPEN_TAB"
+    }
 
     private val viewModel: MainViewModel by viewModels {
         MainViewModel.Factory(application)
     }
 
+    private val requestedTabFlow = MutableStateFlow<MainTab?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedTabFlow.value = parseRequestedTab(intent)
         enableEdgeToEdge()
         setContent {
+            val requestedTab by requestedTabFlow.collectAsStateWithLifecycle()
             MeeqatAppRoot(
                 viewModel = viewModel,
+                requestedTab = requestedTab,
+                onConsumeRequestedTab = { requestedTabFlow.value = null },
                 onSyncSystemBars = { isDark ->
                     enableEdgeToEdge(
                         statusBarStyle = if (isDark) {
@@ -102,11 +114,26 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        parseRequestedTab(intent)?.let { tab ->
+            requestedTabFlow.value = tab
+        }
+    }
+
+    private fun parseRequestedTab(intent: Intent?): MainTab? {
+        val raw = intent?.getStringExtra(EXTRA_OPEN_TAB) ?: return null
+        return MainTab.entries.firstOrNull { it.name == raw }
+    }
 }
 
 @Composable
 private fun MeeqatAppRoot(
     viewModel: MainViewModel,
+    requestedTab: MainTab?,
+    onConsumeRequestedTab: () -> Unit,
     onSyncSystemBars: (Boolean) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -114,6 +141,13 @@ private fun MeeqatAppRoot(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var activeTab by rememberSaveable { mutableStateOf(MainTab.SCHEDULE) }
+
+    LaunchedEffect(requestedTab) {
+        if (requestedTab != null) {
+            activeTab = requestedTab
+            onConsumeRequestedTab()
+        }
+    }
 
     val systemDark = isSystemInDarkTheme()
     val effectiveDark = when (state.settings.themeMode) {

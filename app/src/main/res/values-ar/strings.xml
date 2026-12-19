@@ -5,4 +5,17 @@
     <string name="notification_channel_prayer_desc">إشعارات قبل مواقيت الصلاة اليومية</string>
     <string name="notification_channel_task_name">تنبيهات المهام</string>
     <string name="notification_channel_task_desc">تذكيرات للمهام المجدولة اليومية</string>
+
+    <string name="widget_combined_name">الصلوات والمهام</string>
+    <string name="widget_combined_desc">العد التنازلي للصلاة القادمة مع صلوات اليوم والمهام معاً</string>
+    <string name="widget_prayers_name">مواقيت الصلاة</string>
+    <string name="widget_prayers_desc">العد التنازلي المباشر وجميع الصلوات الخمس مع حالة المسجد</string>
+    <string name="widget_checklist_name">قائمة اليوم</string>
+    <string name="widget_checklist_desc">حالة صلوات المسجد ومهام اليوم الزمنية والمرنة</string>
+    <string name="widget_progress_name">الإنجاز والسلسلة</string>
+    <string name="widget_progress_desc">نسبة إنجاز اليوم وعدد الصلوات وأيام الاستمرار</string>
+
+    <string name="widget_preview_next_prayer">القادمة: العصر</string>
+    <string name="widget_preview_tasks">مهام اليوم</string>
+    <string name="widget_preview_empty">لا توجد مهام اليوم</string>
 </resources>

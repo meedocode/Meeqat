@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Meeqat Widget Palette (Dark) -->
+    <color name="widget_bg">#FF0E1816</color>
+    <color name="widget_surface">#FF13211E</color>
+    <color name="widget_surface_high">#FF1A2A26</color>
+    <color name="widget_outline">#66334742</color>
+    <color name="widget_primary">#FF66D7B8</color>
+    <color name="widget_primary_container">#FF0A4A3B</color>
+    <color name="widget_on_primary_container">#FFCDEEE2</color>
+    <color name="widget_gold">#FFF0BC5E</color>
+    <color name="widget_gold_container">#FF5D3C00</color>
+    <color name="widget_on_surface">#FFECF2EE</color>
+    <color name="widget_on_surface_variant">#FFAEBCB5</color>
+</resources>
