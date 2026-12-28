@@ -1,6 +1,6 @@
 # Meeqat (ميقات)
 
-A bilingual **Arabic (RTL) & English (LTR)** Android app for daily prayer times, task scheduling, and goal planning — featuring a live prayer countdown, prayer-linked routines, flexible recurring & one-time tasks, Mosque prayer tracking, statistics, **Goals & Vision** with an AI Goal Coach (using each user's personal Gemini API key), reminders, four resizable home screen widgets, and offline JSON backup/restore.
+A bilingual **Arabic (RTL) & English (LTR)** Android app for daily prayer times, task scheduling, and goal planning — **100% offline-first** with zero API keys, zero accounts, and zero internet permissions required. Features a live prayer countdown, prayer-linked routines, flexible recurring & one-time tasks, Mosque prayer tracking, statistics, **Goals & Vision** (Goal Prompt Builder, Planning Guide & Paste-to-Auto-Fill Plan Importer), reminders, four resizable home screen widgets, and JSON backup/restore.
 
 ---
 
@@ -38,14 +38,13 @@ A bilingual **Arabic (RTL) & English (LTR)** Android app for daily prayer times,
 
 ### Goals & Vision (الأهداف والرؤية)
 - **Dedicated «أهدافي» (My Goals) Dashboard**: highlights a single **Primary Goal** (enforced via Room `@Transaction`) alongside drafts, secondary active goals, postponed/paused goals, and completed goals.
-- **Smart AI Goal Coach («مدرب أهدافي الذكي»)**:
-  - Connects directly to **Google Gemini REST API (`v1beta`)** over HTTPS using each user's own personal **Gemini API key** entered in **Settings → AI (Smart Goal Coach)** — ideal for sharing `Meeqat.apk` directly via WhatsApp or GitHub with zero Firebase App Check token errors and zero embedded keys.
-  - Keys are encrypted locally using **Android Keystore (`AES/GCM/NoPadding`)**, excluded from Android Auto Backup & JSON exports, and sent exclusively via the `x-goog-api-key` HTTP header.
-  - Strict coaching rules: asks **one question per turn**, challenges vague or unrealistic goals, respects your daily time budget, and skips already-answered stages.
-  - Guided **8-stage visual progress bar**: Collect Goals (`10%`), Priority & Motivation (`20%`), Clear Outcome (`35%`), Test Realism (`50%`), Identify Obstacles (`65%`), If-Then Plan (`80%`), First 20-Min Step (`90%`), and Review & Approve (`100%`).
-  - Full-screen keyboard-safe chat layout (bottom navigation bar hidden inside chat, single clean IME inset handling).
-  - Editable target year, daily minutes, starter prompt template, auto-saved local drafts, stop/cancel generation, retry without duplicating messages, and localized offline/key error banners.
-- **Manual Ready Plan Editor**: create or edit plans offline using structured fields (title, description, motivation, outcome, deadline, daily time, execution steps, weekly plan, obstacles, dynamic If-Then rules, first 20-min step, notes) and/or full raw plan text.
+- **Goal Prompt Builder («منشئ برومبت الأهداف»)**:
+  - Write your own dynamic list of candidate goals, adjust your target year, realistic daily minutes, and optional current commitments/constraints.
+  - Generates a strict coaching prompt (Arabic or English) enforcing single-question turns, honest pushback on vague/unrealistic goals, and a standardized final output block (`=== خطة ميقات النهائية ===` / `=== MEEQAT FINAL PLAN ===`).
+  - One-tap **Copy Prompt** or **Share** to any external AI app you prefer (ChatGPT, Gemini, Claude, etc.) — zero API keys or Firebase tokens inside the APK.
+- **Planning Guide («دليل التخطيط والتعليمات»)**: calm 4-step guide covering vague vs. clear goal phrasing, how to discuss realistically with an external AI, and a copyable blank output template.
+- **Paste-to-Auto-Fill Plan Importer («استيراد الخطة النهائية»)**: paste your external AI's final reply and Meeqat parses the sections locally (stripping Markdown noise, supporting Arabic & English labels and `إذا… فإن` / `If… then` rules) to auto-fill the Goal Editor while preserving the full raw text as reference.
+- **Manual Ready Plan Editor**: create or edit plans offline using structured fields, dynamic If-Then rules, and/or full raw plan text.
 - **Real Execution Tracking (Separate from Setup Progress)**: daily completion/missed logging with reason & minutes spent, interactive 14-day commitment grid, consecutive streak, weekly review with top missed reasons, and full progress history. Displays `—` until real logs exist.
 
 ### Home Screen Widgets (4 Separate, Resizable, View-Only)
@@ -71,7 +70,7 @@ All widgets adapt automatically as you resize them, sync with your in-app **lang
 - **UI:** Jetpack Compose + Material Design 3 (`Compose BOM 2024.09.00`)
 - **Architecture:** MVVM with `ViewModel`, `StateFlow`, and Kotlin Coroutines
 - **Local Database:** Room (`2.7.0`) with KSP (`2.3.5`) — offline-first, schema version 4 with non-destructive migrations (`MIGRATION_3_4`)
-- **Cloud AI & Security:** Direct HTTPS Gemini Developer API `v1beta` (`gemini-4-hydrogen` primary, `gemini-3.5-flash-lite` fallback) with per-user API key encrypted via **Android Keystore (`AES-256-GCM`)** and `x-goog-api-key` header (zero keys inside the APK, no App Check token required for sideloaded APKs)
+- **Offline Privacy:** 100% local Room database & Data/SAF backup — no `INTERNET` permission, no embedded keys, no cloud SDKs required at runtime
 - **Serialization:** Moshi (`1.15.2`)
 - **Home Screen Widgets:** Native `AppWidgetProvider` + responsive `RemoteViews` with `Chronometer` live countdown
 - **Build System:** Gradle (Kotlin DSL) & AGP (`9.1.1`)
@@ -84,18 +83,17 @@ All widgets adapt automatically as you resize them, sync with your in-app **lang
 ```text
 app/src/main/java/com/example/
 ├── MainActivity.kt              # App entry point, navigation, edge-to-edge insets & widget tab routing
-├── ai/                          # GeminiKeyStore (AES-GCM Keystore), GeminiRestClient (HTTPS v1beta) & GoalCoachConfig
-├── data/                        # Room database (v4), DAOs, entities & repositories (Meeqat + GoalCoach)
-├── domain/                      # PrayerCalculator, TaskScheduler, StatisticsCalculator, AchievementEngine, GoalsCalculator, DateUtils
+├── data/                        # Room database (v4), DAOs, entities & offline repositories
+├── domain/                      # PrayerCalculator, TaskScheduler, StatisticsCalculator, AchievementEngine, GoalsCalculator, GoalPromptBuilder, GoalPlanParser, DateUtils
 ├── i18n/                        # Bilingual Arabic & English string definitions
 ├── model/                       # Core domain models & Goals/Vision models
 ├── notifications/               # Prayer & task reminder scheduler and receiver
 ├── ui/
 │   ├── MainViewModel.kt         # Central schedule/stats/settings state & widget sync
-│   ├── GoalsViewModel.kt        # Goals & Vision state, AI chat, drafts & execution logging
+│   ├── GoalsViewModel.kt        # Goals & Vision offline state, prompt builder, import & execution logging
 │   ├── components/              # Reusable UI sheets & controls
-│   ├── screens/                 # ScheduleScreen, StatsScreen, SettingsScreen, GeminiApiKeyCard
-│   │   └── goals/               # GoalsScreen, GoalsHomeScreen, GoalCoachChatScreen, GoalManualEditorScreen, GoalDetailScreen
+│   ├── screens/                 # ScheduleScreen, StatsScreen, SettingsScreen
+│   │   └── goals/               # GoalsScreen, GoalsHomeScreen, GoalPromptBuilderScreen, GoalPlanningGuideScreen, GoalImportPlanScreen, GoalManualEditorScreen, GoalDetailScreen
 │   └── theme/                   # Material 3 colors, typography & shapes
 └── widget/                      # 4 AppWidgetProviders, RemoteViews binder, data loader & refresh receiver
 ```
@@ -132,8 +130,6 @@ This repository includes `.github/workflows/build.yml`, which automatically buil
 
 | Permission | Purpose |
 | --- | --- |
-| `INTERNET` | Required for direct HTTPS requests to Google Gemini API (Smart Goal Coach) |
-| `ACCESS_NETWORK_STATE` | Checks connectivity before sending AI Coach messages and preserves drafts offline |
 | `ACCESS_COARSE_LOCATION` | Optional one-tap location detection for automatic prayer time calculation |
 | `POST_NOTIFICATIONS` | Optional prayer and task reminder notifications (Android 13+) |
 | `RECEIVE_BOOT_COMPLETED` | Automatically refreshes home screen widgets after device restart |
@@ -141,4 +137,4 @@ This repository includes `.github/workflows/build.yml`, which automatically buil
 ---
 
 ## Release Notes
-See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for the latest GitHub release notes (recommended tag: `v1.1.1`).
+See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for the latest GitHub release notes (recommended tag: `v1.2.0`).

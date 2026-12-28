@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,6 +56,7 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 @Composable
 fun GoalManualEditorScreen(
     existingGoal: GoalWithDetails?,
+    prefill: ManualGoalInput? = null,
     defaultYear: Int,
     isArabic: Boolean,
     onBack: () -> Unit,
@@ -62,27 +64,54 @@ fun GoalManualEditorScreen(
 ) {
     BackHandler(onBack = onBack)
 
-    var title by remember(existingGoal) { mutableStateOf(existingGoal?.goal?.title.orEmpty()) }
-    var description by remember(existingGoal) { mutableStateOf(existingGoal?.goal?.description.orEmpty()) }
-    var motivation by remember(existingGoal) { mutableStateOf(existingGoal?.goal?.motivation.orEmpty()) }
-    var desiredOutcome by remember(existingGoal) { mutableStateOf(existingGoal?.goal?.desiredOutcome.orEmpty()) }
-    var targetDateIso by remember(existingGoal) { mutableStateOf(existingGoal?.goal?.targetDateIso.orEmpty()) }
-    var targetYear by remember(existingGoal) { mutableIntStateOf(existingGoal?.goal?.targetYear ?: defaultYear) }
-    var dailyMinutes by remember(existingGoal) {
-        mutableIntStateOf(existingGoal?.goal?.dailyMinutesAvailable ?: 60)
+    var title by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.goal?.title ?: prefill?.title.orEmpty())
     }
-    var executionSteps by remember(existingGoal) { mutableStateOf(existingGoal?.plan?.dailyPlan.orEmpty()) }
-    var weeklyPlan by remember(existingGoal) { mutableStateOf(existingGoal?.plan?.weeklyPlan.orEmpty()) }
-    var obstacles by remember(existingGoal) { mutableStateOf(existingGoal?.plan?.obstaclesAndSolutions.orEmpty()) }
-    var firstStep20Min by remember(existingGoal) { mutableStateOf(existingGoal?.plan?.firstStep20Min.orEmpty()) }
-    var additionalNotes by remember(existingGoal) { mutableStateOf(existingGoal?.plan?.additionalNotes.orEmpty()) }
-    var rawPlanText by remember(existingGoal) { mutableStateOf(existingGoal?.goal?.rawPlanText.orEmpty()) }
-    var setAsPrimary by remember(existingGoal) { mutableStateOf(existingGoal?.goal?.isPrimary ?: true) }
+    var description by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.goal?.description ?: prefill?.description.orEmpty())
+    }
+    var motivation by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.goal?.motivation ?: prefill?.motivation.orEmpty())
+    }
+    var desiredOutcome by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.goal?.desiredOutcome ?: prefill?.desiredOutcome.orEmpty())
+    }
+    var targetDateIso by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.goal?.targetDateIso ?: prefill?.targetDateIso.orEmpty())
+    }
+    var targetYear by remember(existingGoal, prefill) {
+        mutableIntStateOf(existingGoal?.goal?.targetYear ?: prefill?.targetYear ?: defaultYear)
+    }
+    var dailyMinutes by remember(existingGoal, prefill) {
+        mutableIntStateOf(existingGoal?.goal?.dailyMinutesAvailable ?: prefill?.dailyMinutesAvailable ?: 60)
+    }
+    var executionSteps by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.plan?.dailyPlan ?: prefill?.executionSteps.orEmpty())
+    }
+    var weeklyPlan by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.plan?.weeklyPlan ?: prefill?.weeklyPlan.orEmpty())
+    }
+    var obstacles by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.plan?.obstaclesAndSolutions ?: prefill?.obstaclesAndSolutions.orEmpty())
+    }
+    var firstStep20Min by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.plan?.firstStep20Min ?: prefill?.firstStep20Min.orEmpty())
+    }
+    var additionalNotes by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.plan?.additionalNotes ?: prefill?.additionalNotes.orEmpty())
+    }
+    var rawPlanText by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.goal?.rawPlanText ?: prefill?.rawPlanText.orEmpty())
+    }
+    var setAsPrimary by remember(existingGoal, prefill) {
+        mutableStateOf(existingGoal?.goal?.isPrimary ?: prefill?.setAsPrimary ?: true)
+    }
     var fullTextMode by remember { mutableStateOf(false) }
 
-    val ifThenRules = remember(existingGoal) {
+    val ifThenRules = remember(existingGoal, prefill) {
         val list = mutableStateListOf<Pair<String, String>>()
-        val loaded = existingGoal?.rules.orEmpty().map { it.triggerCondition to it.actionBehavior }
+        val loaded = existingGoal?.rules?.map { it.triggerCondition to it.actionBehavior }
+            ?: prefill?.ifThenRules.orEmpty()
         if (loaded.isEmpty()) list.add("" to "") else list.addAll(loaded)
         list
     }
@@ -93,12 +122,13 @@ fun GoalManualEditorScreen(
             .imePadding()
     ) {
         TopAppBar(
+            windowInsets = WindowInsets(0, 0, 0, 0),
             title = {
                 Text(
-                    text = if (existingGoal == null) {
-                        if (isArabic) "إضافة خطة جاهزة" else "Add Ready Plan"
-                    } else {
-                        if (isArabic) "تعديل الهدف والخطة" else "Edit Goal & Plan"
+                    text = when {
+                        existingGoal != null -> if (isArabic) "تعديل الهدف والخطة" else "Edit Goal & Plan"
+                        prefill != null -> if (isArabic) "مراجعة وحفظ الخطة المستوردة" else "Review Imported Plan"
+                        else -> if (isArabic) "إضافة خطة جاهزة" else "Add Ready Plan"
                     },
                     fontWeight = FontWeight.Bold
                 )

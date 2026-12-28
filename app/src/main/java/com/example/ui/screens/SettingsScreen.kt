@@ -93,7 +93,6 @@ fun SettingsScreen(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onResetAllData: () -> Unit,
-    onShowMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = state.strings
@@ -130,12 +129,6 @@ fun SettingsScreen(
                 .widthIn(max = 760.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 0. AI (Smart Goal Coach) — Personal Gemini API Key
-            GeminiApiKeyCard(
-                isArabic = strings.isArabic,
-                onShowMessage = onShowMessage
-            )
-
             // 1. Language & Appearance
             SettingsSectionCard(title = strings.settingsAppearanceTitle) {
                 Text(strings.settingsLanguage, style = MaterialTheme.typography.labelLarge)

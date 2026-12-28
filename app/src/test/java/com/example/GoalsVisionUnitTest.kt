@@ -1,18 +1,15 @@
 package com.example
 
-import com.example.ai.GeminiRestClient
+import com.example.domain.GoalPlanParser
+import com.example.domain.GoalPromptBuilder
 import com.example.domain.GoalsCalculator
 import com.example.model.GoalCreationStage
 import com.example.model.GoalCreationStageRecord
 import com.example.model.GoalProgressEntry
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.Types
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 class GoalsVisionUnitTest {
 
@@ -94,106 +91,117 @@ class GoalsVisionUnitTest {
     }
 
     @Test
-    fun starterPromptReflectsCustomYearAndDailyTime() {
-        val ar = GoalsCalculator.buildStarterCoachPrompt(2027, 90, isArabic = true)
-        assertTrue(ar.contains("2027"))
-        assertTrue(ar.contains("ساعة ونصف"))
-        assertTrue(ar.contains("سؤالاً واحداً في كل مرة"))
-        assertTrue(ar.contains("20 دقيقة"))
+    fun promptBuilderEmbedsUserGoalsContextConstraintsAndTemplate() {
+        val arPrompt = GoalPromptBuilder.buildExternalCoachPrompt(
+            goals = listOf("حفظ جزء عمّ", "الوصول لمستوى B1 في الإنجليزية", "   "),
+            targetYear = 2027,
+            dailyMinutes = 45,
+            constraintsNote = "دوام 8 ساعات يومياً",
+            isArabic = true
+        )
+        assertTrue(arPrompt.contains("2027"))
+        assertTrue(arPrompt.contains("45 دقيقة يومياً"))
+        assertTrue(arPrompt.contains("دوام 8 ساعات يومياً"))
+        assertTrue(arPrompt.contains("1. حفظ جزء عمّ"))
+        assertTrue(arPrompt.contains("2. الوصول لمستوى B1 في الإنجليزية"))
+        assertTrue(arPrompt.contains("سؤالاً واحداً فقط في كل رسالة"))
+        assertTrue(arPrompt.contains(GoalPromptBuilder.AR_START_MARKER))
+        assertTrue(arPrompt.contains(GoalPromptBuilder.AR_END_MARKER))
 
-        val en = GoalsCalculator.buildStarterCoachPrompt(2027, 30, isArabic = false)
-        assertTrue(en.contains("2027"))
-        assertTrue(en.contains("30 minutes"))
-        assertTrue(en.contains("one question at a time"))
-        assertTrue(en.contains("20 minutes"))
+        val enPrompt = GoalPromptBuilder.buildExternalCoachPrompt(
+            goals = listOf("Read 12 books"),
+            targetYear = 2027,
+            dailyMinutes = 60,
+            constraintsNote = "Full-time job",
+            isArabic = false
+        )
+        assertTrue(enPrompt.contains("1. Read 12 books"))
+        assertTrue(enPrompt.contains("1 hour/day"))
+        assertTrue(enPrompt.contains("Full-time job"))
+        assertTrue(enPrompt.contains(GoalPromptBuilder.EN_START_MARKER))
     }
 
     @Test
-    @Suppress("UNCHECKED_CAST")
-    fun buildCoachRequestJsonIncludesStrictSchemaThinkingAndAlternatingContents() {
-        val history = listOf(
-            GeminiRestClient.RestMessage(role = "user", text = "أريد حفظ القرآن"),
-            GeminiRestClient.RestMessage(role = "model", text = "كم دقيقة لديك يومياً؟")
-        )
-        val raw = GeminiRestClient.buildCoachRequestJson(
-            systemInstruction = "STRICT RULES",
-            history = history,
-            userMessage = "لدي 60 دقيقة يومياً",
-            thinkingLevel = "LOW",
-            maxOutputTokens = 4096
-        )
-        val moshi = Moshi.Builder().build()
-        val adapter = moshi.adapter<Map<String, Any?>>(
-            Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
-        )
-        val json = adapter.fromJson(raw)!!
-        val sysParts = (json["system_instruction"] as Map<String, Any?>)["parts"] as List<Map<String, Any?>>
-        assertEquals("STRICT RULES", sysParts[0]["text"])
+    fun planParserExtractsArabicStructuredTemplateWithMarkdownNoise() {
+        val raw = """
+            ممتاز! إليك خطتك النهائية المعتمدة:
+            === خطة ميقات النهائية ===
+            **عنوان الهدف:** إتمام حفظ جزء عمّ
+            وصف الهدف: حفظ ومراجعة جزء عمّ بإتقان
+            الدافع (لماذا): الثبات في الصلاة وزيادة الخشوع
+            النتيجة المطلوبة: تسميع الجزء كاملاً غيباً دون أخطاء
+            الموعد النهائي: 2027-06-30
+            الوقت اليومي: ساعة ونصف يومياً
+            خطوات التنفيذ اليومية:
+            - حفظ 5 آيات بعد صلاة الفجر
+            - مراجعة ما سبق قبل النوم
+            الخطة الأسبوعية: مراجعة شاملة كل يوم جمعة
+            العقبات والحلول: النعاس صباحاً -> النوم قبل الساعة 11
+            قواعد إذا... فإن:
+            - إذا فاتني وقت الفجر، فإنني أفعل المراجعة بعد العصر مباشرة
+            - إذا شعرت بالتعب الشديد، فإنني أكتفي بقراءة 3 آيات فقط
+            الخطوة الأولى (20 دقيقة): تجهيز مصحف الحفظ وتحديد أول سورة اليوم
+            ملاحظات إضافية: تأجيل هدف الإنجليزية للربع الثالث
+            === نهاية الخطة ===
+        """.trimIndent()
 
-        val contents = json["contents"] as List<Map<String, Any?>>
-        assertEquals(3, contents.size)
-        assertEquals("user", contents[0]["role"])
-        assertEquals("model", contents[1]["role"])
-        assertEquals("user", contents[2]["role"])
-        val lastParts = contents[2]["parts"] as List<Map<String, Any?>>
-        assertEquals("لدي 60 دقيقة يومياً", lastParts[0]["text"])
-
-        val genConfig = json["generationConfig"] as Map<String, Any?>
-        assertEquals("application/json", genConfig["responseMimeType"])
-        assertEquals(4096.0, genConfig["maxOutputTokens"])
-        val thinking = genConfig["thinkingConfig"] as Map<String, Any?>
-        assertEquals("LOW", thinking["thinkingLevel"])
-
-        val schema = genConfig["responseSchema"] as Map<String, Any?>
-        val properties = schema["properties"] as Map<String, Any?>
-        val nextStage = properties["nextStage"] as Map<String, Any?>
-        val parsedStages = nextStage["enum"] as List<String>
-        assertEquals(GoalCreationStage.entries.map { it.name }, parsedStages)
-        assertFalse(raw.contains("key="))
+        val parsed = GoalPlanParser.parse(raw, defaultYear = 2027, isArabic = true)
+        assertEquals(12, parsed.matchedFieldsCount)
+        assertEquals("إتمام حفظ جزء عمّ", parsed.input.title)
+        assertEquals("حفظ ومراجعة جزء عمّ بإتقان", parsed.input.description)
+        assertEquals("الثبات في الصلاة وزيادة الخشوع", parsed.input.motivation)
+        assertEquals("تسميع الجزء كاملاً غيباً دون أخطاء", parsed.input.desiredOutcome)
+        assertEquals("2027-06-30", parsed.input.targetDateIso)
+        assertEquals(2027, parsed.input.targetYear)
+        assertEquals(90, parsed.input.dailyMinutesAvailable)
+        assertTrue(parsed.input.executionSteps.contains("حفظ 5 آيات"))
+        assertEquals("مراجعة شاملة كل يوم جمعة", parsed.input.weeklyPlan)
+        assertTrue(parsed.input.obstaclesAndSolutions.contains("النعاس صباحاً"))
+        assertEquals(2, parsed.input.ifThenRules.size)
+        assertEquals("تجهيز مصحف الحفظ وتحديد أول سورة اليوم", parsed.input.firstStep20Min)
+        assertEquals("تأجيل هدف الإنجليزية للربع الثالث", parsed.input.additionalNotes)
+        assertEquals(raw, parsed.input.rawPlanText)
     }
 
     @Test
-    fun extractTextFromResponseJsonSkipsThoughtPartsAndConcatenatesText() {
-        val response = """
-            {
-              "candidates": [
-                {
-                  "content": {
-                    "parts": [
-                      { "thought": true, "text": "internal reasoning" },
-                      { "text": "{\"replyMessage\":" },
-                      { "text": "\"أهلاً\"}" }
-                    ]
-                  }
-                }
-              ]
-            }
+    fun planParserExtractsEnglishTemplateAndIfThenRules() {
+        val raw = """
+            === MEEQAT FINAL PLAN ===
+            Goal Title: Reach B1 English
+            Description: Build daily speaking and reading consistency
+            Motivation (Why): Better career opportunities
+            Desired Outcome: Pass a B1 mock test with 75%+
+            Deadline: 2027-09-01
+            Daily Time: 45 minutes
+            Daily Execution Steps:
+            - 20 min listening
+            - 25 min shadowing
+            Weekly Plan: Record one 3-minute voice memo every Saturday
+            Obstacles & Solutions: Late evenings -> move study before work
+            If-Then Rules:
+            - If I miss my morning slot, then I will do 15 minutes during lunch.
+            First Step (20 min): Download one B1 podcast episode and take a quick placement quiz.
+            Additional Notes: Keep fitness goal paused until Q3.
+            === END PLAN ===
         """.trimIndent()
-        val extracted = GeminiRestClient.extractTextFromResponseJson(response)
-        assertEquals("{\"replyMessage\":\"أهلاً\"}", extracted)
+
+        val parsed = GoalPlanParser.parse(raw, defaultYear = 2027, isArabic = false)
+        assertEquals(12, parsed.matchedFieldsCount)
+        assertEquals("Reach B1 English", parsed.input.title)
+        assertEquals(45, parsed.input.dailyMinutesAvailable)
+        assertEquals("2027-09-01", parsed.input.targetDateIso)
+        assertEquals(1, parsed.input.ifThenRules.size)
+        assertEquals("If I miss my morning slot", parsed.input.ifThenRules[0].first)
+        assertEquals("Then I will do 15 minutes during lunch", parsed.input.ifThenRules[0].second)
     }
 
-    @Test(expected = IOException::class)
-    fun extractTextFromResponseJsonThrowsWhenCandidatesMissing() {
-        GeminiRestClient.extractTextFromResponseJson("{}")
-    }
-
-    @Test(expected = IOException::class)
-    fun extractTextFromResponseJsonThrowsWhenOnlyThoughtPartsExist() {
-        val response = """
-            {
-              "candidates": [
-                {
-                  "finishReason": "MAX_TOKENS",
-                  "content": {
-                    "parts": [
-                      { "thought": true, "text": "thinking only" }
-                    ]
-                  }
-                }
-              ]
-            }
-        """.trimIndent()
-        GeminiRestClient.extractTextFromResponseJson(response)
+    @Test
+    fun planParserPreservesFullRawTextWhenNoLabelsMatch() {
+        val raw = "Just a free-form goal note without any labels."
+        val parsed = GoalPlanParser.parse(raw, defaultYear = 2027, defaultDailyMinutes = 30, isArabic = false)
+        assertEquals(0, parsed.matchedFieldsCount)
+        assertEquals("", parsed.input.title)
+        assertEquals(30, parsed.input.dailyMinutesAvailable)
+        assertEquals(raw, parsed.input.rawPlanText)
     }
 }

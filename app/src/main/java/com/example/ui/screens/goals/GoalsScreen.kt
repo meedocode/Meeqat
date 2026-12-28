@@ -18,7 +18,6 @@ fun GoalsScreen(
     viewModel: GoalsViewModel,
     isArabic: Boolean,
     onShowMessage: (String) -> Unit,
-    onOpenAiSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -41,13 +40,22 @@ fun GoalsScreen(
                 GoalsHomeScreen(
                     state = state,
                     isArabic = isArabic,
-                    currentYear = viewModel.currentYear(),
-                    onStartCoach = { year, minutes ->
-                        viewModel.startNewAiCoachSession(year, minutes, isArabic)
+                    onOpenPromptBuilder = {
+                        viewModel.openPromptBuilder(
+                            initialYear = viewModel.currentYear(),
+                            initialDailyMinutes = 60
+                        )
+                    },
+                    onOpenGuide = { viewModel.openPlanningGuide() },
+                    onOpenImportPlan = {
+                        viewModel.openImportPlan(
+                            defaultYear = viewModel.currentYear(),
+                            defaultDailyMinutes = 60
+                        )
                     },
                     onOpenManualEditor = { viewModel.openManualEditor(null) },
                     onOpenGoalDetail = { viewModel.openGoalDetail(it) },
-                    onResumeDraft = { details -> viewModel.resumeGoalChat(details, isArabic) },
+                    onResumeDraft = { details -> viewModel.openManualEditor(details.goal.id) },
                     onSetPrimary = { viewModel.setPrimaryGoal(it, isArabic) },
                     onQuickLogToday = { goalId, completed, minutes, reason ->
                         viewModel.logDailyProgress(
@@ -63,36 +71,42 @@ fun GoalsScreen(
                 )
             }
 
-            is GoalsDestination.CoachChat -> {
-                val goalDetails = state.allGoals.firstOrNull { it.goal.id == dest.goalId }
-                GoalCoachChatScreen(
-                    goalDetails = goalDetails,
-                    messages = state.chatMessages,
-                    draftText = state.draftInputText,
-                    isSending = state.isSending,
-                    activeModelName = state.activeModelName,
-                    errorMessage = state.chatErrorMessage,
-                    readyForApproval = state.readyForApproval,
-                    hasApiKey = state.hasApiKey,
+            is GoalsDestination.PromptBuilder -> {
+                GoalPromptBuilderScreen(
+                    initialYear = dest.initialYear,
+                    initialDailyMinutes = dest.initialDailyMinutes,
                     isArabic = isArabic,
                     onBack = { viewModel.navigateHome() },
-                    onDraftChange = { viewModel.updateDraftText(it) },
-                    onSend = { viewModel.sendCoachMessage(isArabic) },
-                    onStop = { viewModel.stopGeneration() },
-                    onRetry = { viewModel.retryLastUserMessage(isArabic) },
-                    onDismissError = { viewModel.clearChatError() },
-                    onOpenAiSettings = onOpenAiSettings,
-                    onUpdateConfig = { year, minutes ->
-                        viewModel.updateSessionConfig(year, minutes)
+                    onOpenGuide = { viewModel.openPlanningGuide() },
+                    onOpenImport = { year, minutes ->
+                        viewModel.openImportPlan(defaultYear = year, defaultDailyMinutes = minutes)
                     },
-                    onApplyStarterPrompt = { year, minutes ->
-                        viewModel.applyStarterTemplate(year, minutes, isArabic)
+                    onShowMessage = onShowMessage
+                )
+            }
+
+            is GoalsDestination.PlanningGuide -> {
+                GoalPlanningGuideScreen(
+                    defaultYear = viewModel.currentYear(),
+                    isArabic = isArabic,
+                    onBack = { viewModel.navigateHome() },
+                    onOpenPromptBuilder = { viewModel.openPromptBuilder() },
+                    onOpenImport = { viewModel.openImportPlan() },
+                    onShowMessage = onShowMessage
+                )
+            }
+
+            is GoalsDestination.ImportPlan -> {
+                GoalImportPlanScreen(
+                    defaultYear = dest.defaultYear,
+                    defaultDailyMinutes = dest.defaultDailyMinutes,
+                    isArabic = isArabic,
+                    onBack = { viewModel.navigateHome() },
+                    onOpenGuide = { viewModel.openPlanningGuide() },
+                    onProceedToEditor = { parsedInput ->
+                        viewModel.openManualEditor(existingGoalId = null, prefill = parsedInput)
                     },
-                    onJumpToStage = { stage -> viewModel.jumpToStage(stage, isArabic) },
-                    onApprove = { setAsPrimary, saveOthers ->
-                        viewModel.approveGoal(dest.goalId, setAsPrimary, saveOthers, isArabic)
-                    },
-                    onEditManually = { viewModel.openManualEditor(dest.goalId) }
+                    onShowMessage = onShowMessage
                 )
             }
 
@@ -102,6 +116,7 @@ fun GoalsScreen(
                 }
                 GoalManualEditorScreen(
                     existingGoal = existing,
+                    prefill = dest.prefill,
                     defaultYear = viewModel.currentYear(),
                     isArabic = isArabic,
                     onBack = {
@@ -120,8 +135,11 @@ fun GoalsScreen(
                     isArabic = isArabic,
                     onBack = { viewModel.navigateHome() },
                     onEditPlan = { viewModel.openManualEditor(dest.goalId) },
-                    onResumeCoach = {
-                        if (goalDetails != null) viewModel.resumeGoalChat(goalDetails, isArabic)
+                    onOpenPromptBuilder = {
+                        viewModel.openPromptBuilder(
+                            initialYear = goalDetails?.goal?.targetYear ?: viewModel.currentYear(),
+                            initialDailyMinutes = goalDetails?.goal?.dailyMinutesAvailable ?: 60
+                        )
                     },
                     onSetPrimary = { viewModel.setPrimaryGoal(dest.goalId, isArabic) },
                     onChangeStatus = { status -> viewModel.updateGoalStatus(dest.goalId, status, isArabic) },

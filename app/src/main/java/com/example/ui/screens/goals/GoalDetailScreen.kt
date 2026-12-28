@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,7 +100,7 @@ fun GoalDetailScreen(
     isArabic: Boolean,
     onBack: () -> Unit,
     onEditPlan: () -> Unit,
-    onResumeCoach: () -> Unit,
+    onOpenPromptBuilder: () -> Unit,
     onSetPrimary: () -> Unit,
     onChangeStatus: (GoalStatus) -> Unit,
     onDeleteGoal: () -> Unit,
@@ -118,6 +119,7 @@ fun GoalDetailScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         TopAppBar(
+            windowInsets = WindowInsets(0, 0, 0, 0),
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.surface
             ),
@@ -145,12 +147,12 @@ fun GoalDetailScreen(
             actions = {
                 if (goalDetails != null) {
                     IconButton(
-                        onClick = onResumeCoach,
-                        modifier = Modifier.testTag("goal_detail_coach_button")
+                        onClick = onOpenPromptBuilder,
+                        modifier = Modifier.testTag("goal_detail_prompt_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = if (isArabic) "مناقشة مع المدرب الذكي" else "Discuss with AI Coach",
+                            contentDescription = if (isArabic) "منشئ برومبت الأهداف" else "Goal Prompt Builder",
                             tint = MaterialTheme.colorScheme.secondary
                         )
                     }

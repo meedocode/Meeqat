@@ -21,21 +21,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Input
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,11 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,7 +52,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.domain.GoalsCalculator
 import com.example.model.GoalStatus
 import com.example.model.GoalWithDetails
 import com.example.ui.GoalsUiState
@@ -68,15 +61,15 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 fun GoalsHomeScreen(
     state: GoalsUiState,
     isArabic: Boolean,
-    currentYear: Int,
-    onStartCoach: (targetYear: Int, dailyMinutes: Int) -> Unit,
+    onOpenPromptBuilder: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onOpenImportPlan: () -> Unit,
     onOpenManualEditor: () -> Unit,
     onOpenGoalDetail: (String) -> Unit,
     onResumeDraft: (GoalWithDetails) -> Unit,
     onSetPrimary: (String) -> Unit,
     onQuickLogToday: (goalId: String, completed: Boolean, minutes: Int, reason: String) -> Unit
 ) {
-    var showCoachSetupDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -131,60 +124,105 @@ fun GoalsHomeScreen(
                 } else {
                     EmptyPrimaryGoalCard(
                         isArabic = isArabic,
-                        onStartCoach = { showCoachSetupDialog = true }
+                        onOpenPromptBuilder = onOpenPromptBuilder
                     )
                 }
             }
 
-            // Two Creation Action Buttons
+            // Two Main Creation Buttons + Two Quick Actions
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = { showCoachSetupDialog = true },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("start_ai_coach_button"),
-                        shape = RoundedCornerShape(16.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = if (isArabic) "مدرب أهدافي الذكي" else "AI Goal Coach",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                        Button(
+                            onClick = onOpenPromptBuilder,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("open_prompt_builder_button"),
+                            shape = RoundedCornerShape(16.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isArabic) "برومبت الأهداف" else "Prompt Builder",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onOpenImportPlan,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("open_import_plan_button"),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Input,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isArabic) "استيراد خطة AI" else "Import AI Plan",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
                     }
 
-                    OutlinedButton(
-                        onClick = onOpenManualEditor,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("add_manual_goal_button"),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.EditNote,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = if (isArabic) "إضافة خطة جاهزة" else "Manual Plan",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                        TextButton(
+                            onClick = onOpenManualEditor,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("add_manual_goal_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EditNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isArabic) "إضافة خطة يدوياً" else "Manual Plan",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        TextButton(
+                            onClick = onOpenGuide,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("open_planning_guide_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isArabic) "دليل التعليمات" else "Planning Guide",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -193,7 +231,7 @@ fun GoalsHomeScreen(
             if (state.draftGoals.isNotEmpty()) {
                 item {
                     SectionLabel(
-                        title = if (isArabic) "قيد الإنشاء" else "In Progress (Drafts)",
+                        title = if (isArabic) "مسودات قيد الإعداد" else "Drafts",
                         count = state.draftGoals.size
                     )
                 }
@@ -201,16 +239,12 @@ fun GoalsHomeScreen(
                     GoalSummaryCard(
                         details = details,
                         isArabic = isArabic,
-                        badgeLabel = if (isArabic) {
-                            "بناء الهدف: ${details.creationProgressPercent}%"
-                        } else {
-                            "Setup: ${details.creationProgressPercent}%"
-                        },
+                        badgeLabel = if (isArabic) "مسودة" else "Draft",
                         badgeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         progressFraction = details.creationProgressPercent / 100f,
                         onClick = { onResumeDraft(details) },
-                        actionText = if (isArabic) "متابعة المحادثة" else "Continue Chat",
+                        actionText = if (isArabic) "إكمال وتحرير" else "Edit Draft",
                         onActionClick = { onResumeDraft(details) }
                     )
                 }
@@ -315,9 +349,9 @@ fun GoalsHomeScreen(
                             )
                             Text(
                                 text = if (isArabic) {
-                                    "1. ناقش أهدافك مع المدرب الذكي (سؤال واحد في كل مرة).\n2. اختبر واقعية الهدف مقابل وقتك اليومي.\n3. ابنِ خطة «إذا حدث... فإنني أفعل...» وأول خطوة في 20 دقيقة.\n4. تابع التزامك اليومي ببيانات حقيقية طوال السنة."
+                                    "1. افتح «برومبت الأهداف» واكتب أهدافك ووقتك اليومي والتزاماتك.\n2. انسخ البرومبت أو شاركه مع أي ذكاء اصطناعي (ChatGPT أو Gemini أو Claude).\n3. الصق الخطة النهائية عبر «استيراد خطة AI» ليُعبّئ التطبيق الحقول تلقائياً.\n4. احفظ الهدف وتابع التزامك اليومي دون إنترنت طوال السنة."
                                 } else {
-                                    "1. Discuss your goals with the AI Coach (one question at a time).\n2. Stress-test realism against your real daily time.\n3. Build concrete If-Then rules and a 20-minute first step.\n4. Log real daily commitment all year long."
+                                    "1. Open Prompt Builder and write your own goals, daily time, and constraints.\n2. Copy or share the prompt to any external AI (ChatGPT, Gemini, Claude).\n3. Paste the final plan in Import AI Plan to auto-fill every field.\n4. Save offline and track real daily commitment all year long."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -329,18 +363,6 @@ fun GoalsHomeScreen(
 
             item { Spacer(Modifier.height(16.dp)) }
         }
-    }
-
-    if (showCoachSetupDialog) {
-        CoachSessionSetupDialog(
-            initialYear = currentYear,
-            isArabic = isArabic,
-            onDismiss = { showCoachSetupDialog = false },
-            onConfirm = { year, minutes ->
-                showCoachSetupDialog = false
-                onStartCoach(year, minutes)
-            }
-        )
     }
 }
 
@@ -563,7 +585,7 @@ private fun PrimaryGoalSpotlightCard(
 @Composable
 private fun EmptyPrimaryGoalCard(
     isArabic: Boolean,
-    onStartCoach: () -> Unit
+    onOpenPromptBuilder: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -571,7 +593,7 @@ private fun EmptyPrimaryGoalCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onStartCoach)
+            .clickable(onClick = onOpenPromptBuilder)
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -600,9 +622,9 @@ private fun EmptyPrimaryGoalCard(
             )
             Text(
                 text = if (isArabic) {
-                    "ابدأ جلسة مركّزة مع «مدرب أهدافي الذكي» لتختار أولوية واحدة واضحة، أو أضف خطتك الجاهزة يدوياً."
+                    "اكتب أهدافك في «برومبت الأهداف» وأرسلها لأي ذكاء اصطناعي خارجي، ثم الصق الخطة النهائية هنا لحفظها دون إنترنت."
                 } else {
-                    "Start a focused session with your AI Goal Coach to pick one clear priority, or add your own ready plan."
+                    "Write your goals in Prompt Builder, discuss them with any external AI, then paste the final plan back here to save offline."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
@@ -756,94 +778,4 @@ private fun SectionLabel(title: String, count: Int) {
             fontFamily = JetBrainsMonoFontFamily
         )
     }
-}
-
-@Composable
-private fun CoachSessionSetupDialog(
-    initialYear: Int,
-    isArabic: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: (year: Int, dailyMinutes: Int) -> Unit
-) {
-    var selectedYear by remember { mutableIntStateOf(initialYear) }
-    var selectedMinutes by remember { mutableIntStateOf(60) }
-    val yearOptions = listOf(initialYear, initialYear + 1, initialYear + 2)
-    val minuteOptions = listOf(30, 45, 60, 90, 120)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (isArabic) "إعداد جلسة مدرب أهدافي الذكي" else "Start AI Goal Coach Session",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = if (isArabic) "السنة المستهدفة" else "Target Year",
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    yearOptions.forEach { yr ->
-                        FilterChip(
-                            selected = selectedYear == yr,
-                            onClick = { selectedYear = yr },
-                            label = { Text(yr.toString(), fontFamily = JetBrainsMonoFontFamily) }
-                        )
-                    }
-                }
-
-                Text(
-                    text = if (isArabic) "الوقت اليومي المتاح" else "Daily Available Time",
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    minuteOptions.forEach { min ->
-                        FilterChip(
-                            selected = selectedMinutes == min,
-                            onClick = { selectedMinutes = min },
-                            label = {
-                                Text(
-                                    text = if (isArabic) "${min}د" else "${min}m",
-                                    fontFamily = JetBrainsMonoFontFamily
-                                )
-                            }
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer
-                ) {
-                    Text(
-                        text = GoalsCalculator.buildStarterCoachPrompt(selectedYear, selectedMinutes, isArabic),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(10.dp)
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(selectedYear, selectedMinutes) },
-                modifier = Modifier.testTag("confirm_start_coach_dialog")
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(if (isArabic) "بدء الجلسة" else "Start Session")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(if (isArabic) "إلغاء" else "Cancel")
-            }
-        }
-    )
 }

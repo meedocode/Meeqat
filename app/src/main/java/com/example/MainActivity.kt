@@ -62,7 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.ai.configureAppCheck
 import com.example.model.ThemeMode
 import com.example.ui.GoalsDestination
 import com.example.ui.GoalsViewModel
@@ -94,7 +93,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureAppCheck(this, intent)
         requestedTabFlow.value = parseRequestedTab(intent)
         enableEdgeToEdge()
         setContent {
@@ -157,7 +155,7 @@ private fun MeeqatAppRoot(
     val snackbarHostState = remember { SnackbarHostState() }
     var activeTab by rememberSaveable { mutableStateOf(MainTab.SCHEDULE) }
     val hideNavChrome = activeTab == MainTab.GOALS &&
-        goalsState.destination is GoalsDestination.CoachChat
+        goalsState.destination !is GoalsDestination.Home
 
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) {
@@ -409,7 +407,6 @@ private fun MeeqatAppRoot(
                             onShowMessage = { msg ->
                                 scope.launch { snackbarHostState.showSnackbar(msg) }
                             },
-                            onOpenAiSettings = { activeTab = MainTab.SETTINGS },
                             modifier = Modifier.weight(1f)
                         )
 
@@ -463,9 +460,6 @@ private fun MeeqatAppRoot(
                                 importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                             },
                             onResetAllData = viewModel::resetAllData,
-                            onShowMessage = { msg ->
-                                scope.launch { snackbarHostState.showSnackbar(msg) }
-                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
