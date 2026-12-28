@@ -263,19 +263,23 @@ class GoalCoachRepository(
         }
 
         val allMessages = dao.getMessagesForSessionOnce(sessionId).map { it.toDomain() }
+        // Build clean strictly-alternating history ending on a MODEL turn before sending the new USER turn.
         val dedupedPrior = buildList<GoalChatMessage> {
             allMessages.dropLast(1).forEach { msg ->
                 val prev = lastOrNull()
-                if (prev != null &&
-                    prev.role == ChatMessageRole.USER &&
-                    msg.role == ChatMessageRole.USER &&
-                    prev.content.trim() == msg.content.trim()
-                ) {
-                    // Skip accidental duplicate failed user messages when building Gemini context
+                if (prev != null && prev.role == msg.role) {
+                    // Replace consecutive same-role message with the latest one so turns strictly alternate
+                    set(lastIndex, msg)
                 } else {
                     add(msg)
                 }
             }
+        }.let { list ->
+            val trimmed = list.dropWhile { it.role != ChatMessageRole.USER }.toMutableList()
+            while (trimmed.lastOrNull()?.role == ChatMessageRole.USER) {
+                trimmed.removeAt(trimmed.lastIndex)
+            }
+            trimmed
         }
         val priorHistory = dedupedPrior.map { msg ->
             content(role = if (msg.role == ChatMessageRole.USER) "user" else "model") {
@@ -740,29 +744,30 @@ class GoalCoachRepository(
     }
 
     fun formatCoachError(e: Exception, isArabic: Boolean): String {
-        val raw = e.message.orEmpty()
+        val raw = e.message.orEmpty().trim()
         val lower = raw.lowercase()
-        val isAppCheckError = "app check" in lower || "appcheck" in lower || "attestation" in lower
+        val shortDetail = raw.take(180).takeIf { it.isNotBlank() }?.let { "\n($it)" }.orEmpty()
+        val isAppCheckError = "app check" in lower || "appcheck" in lower || "attestation" in lower || "recaptcha" in lower
         if (isAppCheckError) {
             val provider = AppCheckDiagnostics.activeProvider
             return if (isArabic) {
-                "تعذّر التحقق من أمان التطبيق (App Check: $provider). تأكد من الاتصال بالإنترنت وتحديث خدمات Google Play. إذا استمرت المشكلة بعد تثبيت APK مباشرة خارج المعاينة، قد يحتاج رمز التحقق إلى التسجيل في Firebase Console."
+                "تعذّر التحقق من أمان التطبيق (App Check: $provider). تأكد من الاتصال بالإنترنت وتحديث خدمات Google Play. إذا كان الـ APK مثبّتاً مباشرة خارج المعاينة، شغّل التطبيق من معاينة AI Studio أو سجّل رمز الجهاز في Firebase App Check.$shortDetail"
             } else {
-                "Firebase App Check verification failed (provider: $provider). Ensure internet and Google Play Services are available. If this APK is sideloaded outside the AI Studio preview, the token may need to be allowed in Firebase Console."
+                "Firebase App Check verification failed (provider: $provider). Ensure internet and Google Play Services are available. If this APK is sideloaded outside AI Studio preview, test in preview or allow the device token in Firebase App Check.$shortDetail"
             }
         }
         if ("403" in lower || "permission_denied" in lower || "unauthenticated" in lower) {
             return if (isArabic) {
-                "رفض الخادم الطلب بسبب صلاحيات الوصول أو التحقق. يرجى المحاولة لاحقاً."
+                "رفض الخادم الطلب بسبب صلاحيات الوصول أو التحقق. يرجى المحاولة لاحقاً.$shortDetail"
             } else {
-                "The server rejected the request due to access or verification settings. Please try again later."
+                "The server rejected the request due to access or verification settings.$shortDetail"
             }
         }
         if (e is QuotaExceededException || "429" in lower || "quota" in lower || "rate limit" in lower) {
             return if (isArabic) {
-                "تم تجاوز حد الطلبات مؤقتاً. انتظر قليلاً ثم أعد المحاولة."
+                "تم تجاوز حد الطلبات مؤقتاً. انتظر قليلاً ثم أعد المحاولة.$shortDetail"
             } else {
-                "Rate limit or quota reached temporarily. Please wait a moment and retry."
+                "Rate limit or quota reached temporarily. Please wait a moment and retry.$shortDetail"
             }
         }
         return e.localizedMessage?.takeIf { it.isNotBlank() } ?: if (isArabic) {
