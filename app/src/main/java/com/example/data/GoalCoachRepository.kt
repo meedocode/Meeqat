@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
+import com.example.ai.AppCheckDiagnostics
 import com.example.ai.GoalCoachConfig
 import com.example.domain.GoalsCalculator
 import com.example.model.ChatMessageRole
@@ -220,6 +221,7 @@ class GoalCoachRepository(
         sessionId: String,
         userText: String,
         isArabic: Boolean,
+        reuseLastUserMessage: Boolean = false,
         onPartialStatus: ((String) -> Unit)? = null
     ): CoachTurnResult {
         val cleanText = userText.trim()
@@ -231,17 +233,24 @@ class GoalCoachRepository(
         val goalId = session.goalId
         val now = System.currentTimeMillis()
 
-        // Always persist user's message locally FIRST so nothing is ever lost offline.
-        val userMsg = GoalChatMessage(
-            id = UUID.randomUUID().toString(),
-            sessionId = sessionId,
-            role = ChatMessageRole.USER,
-            content = cleanText,
-            stage = session.currentStage,
-            createdAt = now
-        )
-        dao.upsertMessage(GoalChatMessageEntity.fromDomain(userMsg))
-        dao.updateSessionDraft(sessionId, "", now)
+        val existingMessages = dao.getMessagesForSessionOnce(sessionId).map { it.toDomain() }
+        val shouldReuseLast = reuseLastUserMessage &&
+            existingMessages.lastOrNull()?.role == ChatMessageRole.USER &&
+            existingMessages.lastOrNull()?.content?.trim() == cleanText
+
+        if (!shouldReuseLast) {
+            // Always persist user's message locally FIRST so nothing is ever lost offline.
+            val userMsg = GoalChatMessage(
+                id = UUID.randomUUID().toString(),
+                sessionId = sessionId,
+                role = ChatMessageRole.USER,
+                content = cleanText,
+                stage = session.currentStage,
+                createdAt = now
+            )
+            dao.upsertMessage(GoalChatMessageEntity.fromDomain(userMsg))
+            dao.updateSessionDraft(sessionId, "", now)
+        }
 
         if (!isNetworkAvailable()) {
             throw CoachNetworkUnavailableException(
@@ -254,7 +263,21 @@ class GoalCoachRepository(
         }
 
         val allMessages = dao.getMessagesForSessionOnce(sessionId).map { it.toDomain() }
-        val priorHistory = allMessages.dropLast(1).map { msg ->
+        val dedupedPrior = buildList<GoalChatMessage> {
+            allMessages.dropLast(1).forEach { msg ->
+                val prev = lastOrNull()
+                if (prev != null &&
+                    prev.role == ChatMessageRole.USER &&
+                    msg.role == ChatMessageRole.USER &&
+                    prev.content.trim() == msg.content.trim()
+                ) {
+                    // Skip accidental duplicate failed user messages when building Gemini context
+                } else {
+                    add(msg)
+                }
+            }
+        }
+        val priorHistory = dedupedPrior.map { msg ->
             content(role = if (msg.role == ChatMessageRole.USER) "user" else "model") {
                 text(msg.content)
             }
@@ -714,6 +737,39 @@ class GoalCoachRepository(
                 TRANSIENT_PHRASES.any { phrase -> phrase in msg }
         }
         return false
+    }
+
+    fun formatCoachError(e: Exception, isArabic: Boolean): String {
+        val raw = e.message.orEmpty()
+        val lower = raw.lowercase()
+        val isAppCheckError = "app check" in lower || "appcheck" in lower || "attestation" in lower
+        if (isAppCheckError) {
+            val provider = AppCheckDiagnostics.activeProvider
+            return if (isArabic) {
+                "تعذّر التحقق من أمان التطبيق (App Check: $provider). تأكد من الاتصال بالإنترنت وتحديث خدمات Google Play. إذا استمرت المشكلة بعد تثبيت APK مباشرة خارج المعاينة، قد يحتاج رمز التحقق إلى التسجيل في Firebase Console."
+            } else {
+                "Firebase App Check verification failed (provider: $provider). Ensure internet and Google Play Services are available. If this APK is sideloaded outside the AI Studio preview, the token may need to be allowed in Firebase Console."
+            }
+        }
+        if ("403" in lower || "permission_denied" in lower || "unauthenticated" in lower) {
+            return if (isArabic) {
+                "رفض الخادم الطلب بسبب صلاحيات الوصول أو التحقق. يرجى المحاولة لاحقاً."
+            } else {
+                "The server rejected the request due to access or verification settings. Please try again later."
+            }
+        }
+        if (e is QuotaExceededException || "429" in lower || "quota" in lower || "rate limit" in lower) {
+            return if (isArabic) {
+                "تم تجاوز حد الطلبات مؤقتاً. انتظر قليلاً ثم أعد المحاولة."
+            } else {
+                "Rate limit or quota reached temporarily. Please wait a moment and retry."
+            }
+        }
+        return e.localizedMessage?.takeIf { it.isNotBlank() } ?: if (isArabic) {
+            "تعذّر الاتصال بخدمة المدرب الذكي. يرجى التحقق من الشبكة والمحاولة لاحقاً."
+        } else {
+            "Unable to reach the AI Coach right now. Please check your connection and try again."
+        }
     }
 
     private fun isNetworkAvailable(): Boolean {

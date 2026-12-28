@@ -298,11 +298,7 @@ class GoalsViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Coach turn failed", e)
-                chatErrorFlow.value = e.localizedMessage ?: if (isArabic) {
-                    "تعذّر الاتصال بخدمة المدرب الذكي. يرجى التحقق من الشبكة والمحاولة لاحقاً."
-                } else {
-                    "Unable to reach the AI Coach right now. Please check your connection and try again."
-                }
+                chatErrorFlow.value = repository.formatCoachError(e, isArabic)
             } finally {
                 isSendingFlow.value = false
                 activeModelNameFlow.value = null
@@ -325,19 +321,26 @@ class GoalsViewModel(
                     sessionId = sessionId,
                     userText = lastUser.content,
                     isArabic = isArabic,
+                    reuseLastUserMessage = true,
                     onPartialStatus = { activeModelNameFlow.value = it }
                 )
                 readyForApprovalFlow.value = result.readyForApproval ||
                     result.nextStage == GoalCreationStage.REVIEW_AND_APPROVE
+            } catch (e: CoachNetworkUnavailableException) {
+                Log.w(TAG, "Retry offline", e)
+                chatErrorFlow.value = e.message
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Retry timed out", e)
+                chatErrorFlow.value = if (isArabic) {
+                    "انتهت مهلة الاتصال بالمدرب. تم حفظ رسالتك محلياً، يمكنك المحاولة مجدداً."
+                } else {
+                    "Coach request timed out. Your message was saved locally — please retry."
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Retry failed", e)
-                chatErrorFlow.value = e.localizedMessage ?: if (isArabic) {
-                    "تعذّرت إعادة المحاولة."
-                } else {
-                    "Retry failed."
-                }
+                chatErrorFlow.value = repository.formatCoachError(e, isArabic)
             } finally {
                 isSendingFlow.value = false
                 activeModelNameFlow.value = null
