@@ -1,56 +1,57 @@
-# Meeqat v1.1.0 — Goals & Vision (الأهداف والرؤية)
+# Meeqat v1.1.1 — Personal Gemini API Key & Chat Keyboard Fix
 
-> **Suggested GitHub Tag:** `v1.1.0`
-> **Release Title:** `Meeqat v1.1.0 — Goals & Vision & App Check Fix`
+> **Suggested GitHub Tag:** `v1.1.1`
+> **Release Title:** `Meeqat v1.1.1 — Personal Gemini API Key & Full-Screen Coach Chat`
 > **APK File:** `Meeqat.apk` (also copied as `app-debug.apk`)
 
 ---
 
 ## Highlights (English)
 
-### New: Goals & Vision (الأهداف والرؤية)
-- **«أهدافي» (My Goals) Dashboard**: Manage unlimited goals with **one single Primary Goal** enforced transactionally in Room, plus drafts, secondary active goals, postponed/paused goals, and completed goals.
-- **Smart AI Goal Coach («مدرب أهدافي الذكي»)**:
-  - Powered by **Gemini via Firebase AI Logic** (`gemini-4-hydrogen` primary, `gemini-3.5-flash-lite` fallback) with **Firebase App Check** — no API keys stored in the APK.
-  - Strict coaching guidelines: asks **one question at a time**, challenges vague or unrealistic goals, checks available daily time, and skips already-answered stages.
-  - Visual **8-stage setup progress tracker**: Collect (`10%`) → Priority (`20%`) → Outcome (`35%`) → Realism (`50%`) → Obstacles (`65%`) → If-Then Plan (`80%`) → First 20-Min Step (`90%`) → Review & Approve (`100%`).
-  - Editable target year, daily minutes, and starter prompt template, plus auto-saved local drafts, stop/cancel generation, and approval dialog with primary/secondary saving options.
-- **Manual Ready Plan Editor**: Add or edit plans offline using structured fields, dynamic If-Then rules, and/or full raw plan text.
-- **Real Execution Tracking**: Kept strictly separate from plan setup progress. Features daily completion/missed logging with reason and minutes spent, an interactive **14-day commitment grid**, consecutive streak counter, weekly review with top missed reasons, and full progress history (shows `—` until real logs exist).
+### Easy APK Sharing: Personal Gemini API Key in Settings (No Firebase App Check Blocker)
+- **Settings → AI (Smart Goal Coach)** card lets each user paste their own free **Google Gemini API key** (with a direct link to Google AI Studio, show/hide toggle, **Save Key**, **Test Connection**, and **Remove**).
+- **Direct HTTPS Gemini REST Client (`v1beta`)**: Calls `gemini-4-hydrogen` (primary) with automatic failover to `gemini-3.5-flash-lite` (fallback) over HTTPS — works seamlessly when `Meeqat.apk` is shared directly via **WhatsApp or GitHub**, with zero `Firebase App Check token is invalid` errors.
+- **Security & Privacy First**:
+  - Zero API keys are hardcoded or shipped inside the APK.
+  - Each user's key is encrypted on-device with **Android Keystore (`AES/GCM/NoPadding`)**.
+  - Stored in a dedicated preferences file excluded from **Android Auto Backup**, **device-to-device transfer**, and **JSON export/import**.
+  - Sent exclusively via the **`x-goog-api-key`** HTTP header over HTTPS (never in URL query strings or logs).
+- **Chat Missing-Key Banner**: Opening **«مدرب أهدافي الذكي»** without a configured key shows a clear banner with a one-tap button jumping straight to Settings.
 
-### Fixes & Improvements
-- **Firebase App Check Standalone APK Fix**: On standalone APK installs launched outside the AI Studio preview (where no `FIREBASE_APPCHECK_DEBUG_TOKEN` intent extra is delivered), the app now uses **reCAPTCHA Enterprise App Check** instead of generating an unregistered random debug UUID.
-- **No Duplicate Messages on Retry**: Tapping **Retry** now reuses the already-saved user message in Room instead of duplicating bubbles, and consecutive duplicate failed user prompts are deduplicated in the model history context.
-- **Clearer Bilingual Error Banner**: App Check, access/403, and rate-limit errors now display localized Arabic/English explanations with an improved two-row layout so the Retry button and message wrap cleanly in RTL and LTR.
+### Fixed: Chat Keyboard Dark Gap & Bottom Navigation Bar
+- **Full-Screen Chat Mode**: Hides the bottom `NavigationBar` (and tablet `NavigationRail`) while inside **«مدرب أهدافي الذكي»**.
+- **Eliminated Double IME Padding**: Switched `Scaffold` `contentWindowInsets` to `WindowInsets.systemBars` with `.consumeWindowInsets(innerPadding)`, added `android:windowSoftInputMode="adjustResize"`, zeroed `TopAppBar` extra insets, and applied a single clean `.imePadding()` inside the chat screen.
 
-### Database & Migration
-- Upgraded Room database from **v3 → v4** using non-destructive **`MIGRATION_3_4`** (all existing schedule, stats, prayer, and widget data is preserved).
-- Added 7 new tables with cascade foreign keys and indices: `vision_goals`, `goal_plans`, `goal_if_then_rules`, `goal_chat_sessions`, `goal_chat_messages`, `goal_progress_entries`, and `goal_creation_stages`.
+### Included from v1.1.0: Goals & Vision (الأهداف والرؤية)
+- Dedicated **«أهدافي»** dashboard with one transactional Primary Goal, drafts, active secondary, postponed, and completed goals.
+- Guided **8-stage AI Goal Coach** (`10%` → `100%`) enforcing strict coaching rules and one question per turn, with retry deduplication and auto-saved drafts.
+- **Manual Ready Plan Editor** (structured fields + If-Then rules + full raw text) and **Real Execution Tracking** (daily logs, 14-day grid, streak, weekly review).
+- Non-destructive Room **v3 → v4** migration (`MIGRATION_3_4`) preserving all existing Meeqat schedule, prayer, stats, and widget data.
 
 ### Verification
 - `compile_applet` succeeded.
-- Unit tests passed: `ExampleUnitTest` and `GoalsVisionUnitTest`.
-- Built fresh `Meeqat.apk` (`25M`, `applicationId: com.aistudio.meeqat.k7m2xp`).
+- Unit tests passed: `ExampleUnitTest` and `GoalsVisionUnitTest` (including new `GeminiRestClient` payload and parser tests).
+- Built fresh `Meeqat.apk` and `app-debug.apk` (`applicationId: com.aistudio.meeqat.k7m2xp`).
 
 ---
 
 ## أبرز التحديثات (العربية)
 
-### جديد: قسم الأهداف والرؤية
-- **شاشة «أهدافي» الرئيسية:** إدارة عدد غير محدود من الأهداف مع فرض **هدف رئيسي واحد فقط**، وتصنيف المسودات، الأهداف النشطة الثانوية، المؤجلة/المتوقفة، والمكتملة.
-- **«مدرب أهدافي الذكي» (Gemini عبر Firebase AI Logic):**
-  - يعمل بدون أي مفتاح API داخل ملف الـ APK باستخدام Firebase App Check.
-  - يلتزم بطرح **سؤال واحد فقط في كل رسالة**، ويعترض على الأهداف الغامضة أو غير الواقعية، ويحترم الوقت اليومي المتاح.
-  - شريط تقدم مرئي من **8 مراحل** (`10%` ← `20%` ← `35%` ← `50%` ← `65%` ← `80%` ← `90%` ← `100%`).
-  - سنة ووقت يومي ونص ابتدائي قابل للتعديل، حفظ تلقائي للمسودة، إيقاف التوليد، ونافذة مراجعة واعتماد للهدف الرئيسي وحفظ بقية الأهداف كمؤجلة/ثانوية.
-- **نموذج الخطة الجاهزة اليدوي:** دعم الحقول المنفصلة، قواعد «إذا حدث كذا فإنني أفعل كذا»، أو إدخال النص الكامل للخطة دون إنترنت.
-- **تتبع الالتزام الفعلي:** مفصول تماماً عن نسبة إعداد الخطة، مع تسجيل يومي للإنجاز أو سبب التعثر، وشبكة **آخر 14 يوماً** التفاعلية، والسلسلة، والمراجعة الأسبوعية، وسجل الإنجاز.
+### مشاركة ملف APK بسهولة: مفتاح Gemini الشخصي في الإعدادات
+- أضيفت بطاقة **«الذكاء الاصطناعي (مدرب أهدافي)»** في أعلى شاشة **الإعدادات** لإدخال مفتاح **Gemini API** الخاص بكل مستخدم، مع زر **إظهار/إخفاء**، **حفظ المفتاح**، **اختبار الاتصال**، **حذف المفتاح**، ورابط مباشر للحصول على مفتاح مجاني من Google AI Studio.
+- يتصل التطبيق مباشرة بواجهة **Google Gemini REST API (`v1beta`)** عبر HTTPS (`gemini-4-hydrogen` مع بديل تلقائي `gemini-3.5-flash-lite`)، ما يُلغي تماماً خطأ `Firebase App Check token is invalid` عند تثبيت ومشاركة ملف `Meeqat.apk` عبر **واتساب أو GitHub**.
+- **الخصوصية والأمان:**
+  - لا يوجد أي مفتاح API مدمج داخل ملف APK.
+  - يُشفَّر مفتاح كل مستخدم محلياً عبر **Android Keystore (`AES/GCM/NoPadding`)**.
+  - ملف التفضيلات مستثنى من **النسخ الاحتياطي التلقائي** ومن **تصدير/استيراد JSON**.
+  - يُرسل المفتاح فقط عبر ترويسة **`x-goog-api-key`** الآمنة داخل HTTPS (دون وضعه في الرابط أو السجلات).
+- عند فتح **«مدرب أهدافي الذكي»** قبل إضافة المفتاح، تظهر لافتة واضحة مع زر **«إعداد المفتاح»** ينقلك مباشرة إلى الإعدادات.
 
-### الإصلاحات والتحسينات
-- **إصلاح خطأ `Firebase App Check token is invalid`:** عند تثبيت ملف `Meeqat.apk` مباشرة على الهاتف خارج معاينة AI Studio، يستخدم التطبيق الآن مزوّد **reCAPTCHA Enterprise** بدلاً من رمز Debug عشوائي غير مسجل.
-- **منع تكرار الرسائل عند «إعادة المحاولة»:** إعادة استخدام آخر رسالة محفوظة محلياً بدلاً من تكرارها في المحادثة أو في سياق الذكاء الاصطناعي.
-- **تحسين لافتة الأخطاء:** رسائل واضحة بالعربية والإنجليزية وتخطيط أنظف في RTL لزر «إعادة المحاولة».
+### إصلاح مشكلة المساحة المعتمة فوق الكيبورد داخل المحادثة
+- **إخفاء الشريط السفلي** (والقائمة الجانبية على الأجهزة اللوحية) داخل شاشة **«مدرب أهدافي الذكي»** لتوفير مساحة مريحة وكاملة للكتابة والقراءة.
+- **إزالة الحشو المزدوج للكيبورد:** تحديث `windowInsets` في `Scaffold` إلى `WindowInsets.systemBars` مع `consumeWindowInsets` وإضافة `adjustResize` وتطبيق `imePadding()` واحد فقط داخل شاشة المحادثة، لإزالة الفراغ المعتم الذي كان يظهر فوق الكيبورد.
 
-### ملاحظة مهمة
-- قد يتطلب التحقق من أمان التطبيق (`App Check`) توفر اتصال إنترنت وخدمات Google Play محدّثة. إذا رفضت إعدادات Firebase في مشروعك نسخة APK المثبتة خارج المتجر، يمكنك تسجيل رمز الجهاز (Debug Token) أو النشر عبر نسخة Release في لوحة Firebase.
-- تم الإبقاء على اسم الحزمة `com.aistudio.meeqat.k7m2xp` لضمان التحديث الآمن فوق النسخة السابقة وتوافق إعدادات Firebase.
+### كل مزايا Goals & Vision (من v1.1.0)
+- لوحة **«أهدافي»** مع فرض هدف رئيسي واحد، ومدرب أهداف ذكي من **8 مراحل** بسؤال واحد في كل رسالة ومنع تكرار الرسائل عند إعادة المحاولة.
+- نموذج **الخطة الجاهزة اليدوي** دون إنترنت، وتتبع الالتزام الفعلي (سجل يومي، شبكة 14 يوماً، سلسلة، مراجعة أسبوعية).
+- الحفاظ الكامل على اسم الحزمة `com.aistudio.meeqat.k7m2xp` وعلى كافة بيانات المستخدم السابقة (ترقية Room الآمنة `v3 → v4`).

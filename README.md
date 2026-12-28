@@ -1,6 +1,6 @@
 # Meeqat (ميقات)
 
-A bilingual **Arabic (RTL) & English (LTR)** Android app for daily prayer times, task scheduling, and goal planning — featuring a live prayer countdown, prayer-linked routines, flexible recurring & one-time tasks, Mosque prayer tracking, statistics, **Goals & Vision** with an AI Goal Coach (powered by Firebase AI Logic), reminders, four resizable home screen widgets, and offline JSON backup/restore.
+A bilingual **Arabic (RTL) & English (LTR)** Android app for daily prayer times, task scheduling, and goal planning — featuring a live prayer countdown, prayer-linked routines, flexible recurring & one-time tasks, Mosque prayer tracking, statistics, **Goals & Vision** with an AI Goal Coach (using each user's personal Gemini API key), reminders, four resizable home screen widgets, and offline JSON backup/restore.
 
 ---
 
@@ -39,10 +39,12 @@ A bilingual **Arabic (RTL) & English (LTR)** Android app for daily prayer times,
 ### Goals & Vision (الأهداف والرؤية)
 - **Dedicated «أهدافي» (My Goals) Dashboard**: highlights a single **Primary Goal** (enforced via Room `@Transaction`) alongside drafts, secondary active goals, postponed/paused goals, and completed goals.
 - **Smart AI Goal Coach («مدرب أهدافي الذكي»)**:
-  - Powered by **Gemini via Firebase AI Logic** with **Firebase App Check** (zero API keys embedded in the APK).
+  - Connects directly to **Google Gemini REST API (`v1beta`)** over HTTPS using each user's own personal **Gemini API key** entered in **Settings → AI (Smart Goal Coach)** — ideal for sharing `Meeqat.apk` directly via WhatsApp or GitHub with zero Firebase App Check token errors and zero embedded keys.
+  - Keys are encrypted locally using **Android Keystore (`AES/GCM/NoPadding`)**, excluded from Android Auto Backup & JSON exports, and sent exclusively via the `x-goog-api-key` HTTP header.
   - Strict coaching rules: asks **one question per turn**, challenges vague or unrealistic goals, respects your daily time budget, and skips already-answered stages.
   - Guided **8-stage visual progress bar**: Collect Goals (`10%`), Priority & Motivation (`20%`), Clear Outcome (`35%`), Test Realism (`50%`), Identify Obstacles (`65%`), If-Then Plan (`80%`), First 20-Min Step (`90%`), and Review & Approve (`100%`).
-  - Editable target year, daily minutes, starter prompt template, auto-saved local drafts, stop/cancel generation, retry without duplicating messages, and localized offline/App Check error banners.
+  - Full-screen keyboard-safe chat layout (bottom navigation bar hidden inside chat, single clean IME inset handling).
+  - Editable target year, daily minutes, starter prompt template, auto-saved local drafts, stop/cancel generation, retry without duplicating messages, and localized offline/key error banners.
 - **Manual Ready Plan Editor**: create or edit plans offline using structured fields (title, description, motivation, outcome, deadline, daily time, execution steps, weekly plan, obstacles, dynamic If-Then rules, first 20-min step, notes) and/or full raw plan text.
 - **Real Execution Tracking (Separate from Setup Progress)**: daily completion/missed logging with reason & minutes spent, interactive 14-day commitment grid, consecutive streak, weekly review with top missed reasons, and full progress history. Displays `—` until real logs exist.
 
@@ -69,7 +71,7 @@ All widgets adapt automatically as you resize them, sync with your in-app **lang
 - **UI:** Jetpack Compose + Material Design 3 (`Compose BOM 2024.09.00`)
 - **Architecture:** MVVM with `ViewModel`, `StateFlow`, and Kotlin Coroutines
 - **Local Database:** Room (`2.7.0`) with KSP (`2.3.5`) — offline-first, schema version 4 with non-destructive migrations (`MIGRATION_3_4`)
-- **Cloud AI & Security:** Firebase AI Logic (`gemini-4-hydrogen` primary, `gemini-3.5-flash-lite` fallback) + Firebase App Check (debug token for previews, reCAPTCHA Enterprise for standalone/release installs)
+- **Cloud AI & Security:** Direct HTTPS Gemini Developer API `v1beta` (`gemini-4-hydrogen` primary, `gemini-3.5-flash-lite` fallback) with per-user API key encrypted via **Android Keystore (`AES-256-GCM`)** and `x-goog-api-key` header (zero keys inside the APK, no App Check token required for sideloaded APKs)
 - **Serialization:** Moshi (`1.15.2`)
 - **Home Screen Widgets:** Native `AppWidgetProvider` + responsive `RemoteViews` with `Chronometer` live countdown
 - **Build System:** Gradle (Kotlin DSL) & AGP (`9.1.1`)
@@ -81,8 +83,8 @@ All widgets adapt automatically as you resize them, sync with your in-app **lang
 
 ```text
 app/src/main/java/com/example/
-├── MainActivity.kt              # App entry point, App Check init, navigation & widget tab routing
-├── ai/                          # AppCheckConfig & GoalCoachConfig (system instructions + JSON schema)
+├── MainActivity.kt              # App entry point, navigation, edge-to-edge insets & widget tab routing
+├── ai/                          # GeminiKeyStore (AES-GCM Keystore), GeminiRestClient (HTTPS v1beta) & GoalCoachConfig
 ├── data/                        # Room database (v4), DAOs, entities & repositories (Meeqat + GoalCoach)
 ├── domain/                      # PrayerCalculator, TaskScheduler, StatisticsCalculator, AchievementEngine, GoalsCalculator, DateUtils
 ├── i18n/                        # Bilingual Arabic & English string definitions
@@ -92,7 +94,7 @@ app/src/main/java/com/example/
 │   ├── MainViewModel.kt         # Central schedule/stats/settings state & widget sync
 │   ├── GoalsViewModel.kt        # Goals & Vision state, AI chat, drafts & execution logging
 │   ├── components/              # Reusable UI sheets & controls
-│   ├── screens/                 # ScheduleScreen, StatsScreen, SettingsScreen
+│   ├── screens/                 # ScheduleScreen, StatsScreen, SettingsScreen, GeminiApiKeyCard
 │   │   └── goals/               # GoalsScreen, GoalsHomeScreen, GoalCoachChatScreen, GoalManualEditorScreen, GoalDetailScreen
 │   └── theme/                   # Material 3 colors, typography & shapes
 └── widget/                      # 4 AppWidgetProviders, RemoteViews binder, data loader & refresh receiver
@@ -130,7 +132,7 @@ This repository includes `.github/workflows/build.yml`, which automatically buil
 
 | Permission | Purpose |
 | --- | --- |
-| `INTERNET` | Required for Firebase AI Logic (Smart Goal Coach) |
+| `INTERNET` | Required for direct HTTPS requests to Google Gemini API (Smart Goal Coach) |
 | `ACCESS_NETWORK_STATE` | Checks connectivity before sending AI Coach messages and preserves drafts offline |
 | `ACCESS_COARSE_LOCATION` | Optional one-tap location detection for automatic prayer time calculation |
 | `POST_NOTIFICATIONS` | Optional prayer and task reminder notifications (Android 13+) |
@@ -139,4 +141,4 @@ This repository includes `.github/workflows/build.yml`, which automatically buil
 ---
 
 ## Release Notes
-See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for the latest GitHub release notes (recommended tag: `v1.1.0`).
+See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for the latest GitHub release notes (recommended tag: `v1.1.1`).

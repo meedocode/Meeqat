@@ -18,10 +18,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarToday
@@ -63,6 +64,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ai.configureAppCheck
 import com.example.model.ThemeMode
+import com.example.ui.GoalsDestination
 import com.example.ui.GoalsViewModel
 import com.example.ui.MainTab
 import com.example.ui.MainViewModel
@@ -149,10 +151,13 @@ private fun MeeqatAppRoot(
     onSyncSystemBars: (Boolean) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val goalsState by goalsViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var activeTab by rememberSaveable { mutableStateOf(MainTab.SCHEDULE) }
+    val hideNavChrome = activeTab == MainTab.GOALS &&
+        goalsState.destination is GoalsDestination.CoachChat
 
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) {
@@ -270,10 +275,10 @@ private fun MeeqatAppRoot(
             val useNavRail = maxWidth >= 600.dp
 
             Scaffold(
-                contentWindowInsets = WindowInsets.safeDrawing,
+                contentWindowInsets = WindowInsets.systemBars,
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
-                    if (!useNavRail) {
+                    if (!useNavRail && !hideNavChrome) {
                         Column {
                             HorizontalDivider(
                                 thickness = 1.dp,
@@ -337,8 +342,9 @@ private fun MeeqatAppRoot(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding)
                 ) {
-                    if (useNavRail) {
+                    if (useNavRail && !hideNavChrome) {
                         NavigationRail {
                             MainTab.entries.forEach { tab ->
                                 val selected = activeTab == tab
@@ -403,6 +409,7 @@ private fun MeeqatAppRoot(
                             onShowMessage = { msg ->
                                 scope.launch { snackbarHostState.showSnackbar(msg) }
                             },
+                            onOpenAiSettings = { activeTab = MainTab.SETTINGS },
                             modifier = Modifier.weight(1f)
                         )
 
@@ -456,6 +463,9 @@ private fun MeeqatAppRoot(
                                 importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                             },
                             onResetAllData = viewModel::resetAllData,
+                            onShowMessage = { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Stop
@@ -100,6 +102,7 @@ fun GoalCoachChatScreen(
     activeModelName: String?,
     errorMessage: String?,
     readyForApproval: Boolean,
+    hasApiKey: Boolean,
     isArabic: Boolean,
     onBack: () -> Unit,
     onDraftChange: (String) -> Unit,
@@ -107,6 +110,7 @@ fun GoalCoachChatScreen(
     onStop: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
+    onOpenAiSettings: () -> Unit,
     onUpdateConfig: (Int, Int) -> Unit,
     onApplyStarterPrompt: (Int, Int) -> Unit,
     onJumpToStage: (GoalCreationStage) -> Unit,
@@ -155,8 +159,9 @@ fun GoalCoachChatScreen(
             .background(MaterialTheme.colorScheme.background)
             .imePadding()
     ) {
-        // Top App Bar
+        // Top App Bar (zero extra windowInsets because parent Scaffold already applies systemBars)
         TopAppBar(
+            windowInsets = WindowInsets(0, 0, 0, 0),
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.surface
             ),
@@ -403,6 +408,60 @@ fun GoalCoachChatScreen(
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+        // Missing Gemini API Key Banner
+        AnimatedVisibility(
+            visible = !hasApiKey,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isArabic) "أضف مفتاح Gemini API لتشغيل المدرب" else "Add a Gemini API key to start coaching",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = if (isArabic) {
+                                "يُحفظ المفتاح مشفّراً على هاتفك فقط ليعمل الـ APK مباشرة عند مشاركته."
+                            } else {
+                                "Stored encrypted on your device so shared APKs work directly."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                    Button(
+                        onClick = onOpenAiSettings,
+                        modifier = Modifier.testTag("coach_open_key_settings_button")
+                    ) {
+                        Text(if (isArabic) "إعداد المفتاح" else "Set Key")
+                    }
+                }
+            }
+        }
 
         // Error / Offline Banner
         AnimatedVisibility(

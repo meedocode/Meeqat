@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.CoachApiKeyMissingException
 import com.example.data.CoachNetworkUnavailableException
 import com.example.data.GoalCoachRepository
 import com.example.data.MeeqatDatabase
@@ -61,7 +62,8 @@ data class GoalsUiState(
     val isSending: Boolean = false,
     val activeModelName: String? = null,
     val chatErrorMessage: String? = null,
-    val readyForApproval: Boolean = false
+    val readyForApproval: Boolean = false,
+    val hasApiKey: Boolean = false
 )
 
 class GoalsViewModel(
@@ -126,8 +128,9 @@ class GoalsViewModel(
         todayIsoFlow,
         goalsListFlow,
         activeMessagesFlow,
-        chatMetaFlow
-    ) { today, goals, messages, meta ->
+        chatMetaFlow,
+        repository.hasApiKeyFlow
+    ) { today, goals, messages, meta, hasKey ->
         val primary = goals.firstOrNull { it.goal.isPrimary && it.goal.status == GoalStatus.ACTIVE }
             ?: goals.firstOrNull { it.goal.isPrimary }
         val activeSecondary = goals.filter { it.goal.status == GoalStatus.ACTIVE && it.goal.id != primary?.goal?.id }
@@ -153,12 +156,13 @@ class GoalsViewModel(
             isSending = meta.isSending,
             activeModelName = meta.modelName,
             chatErrorMessage = meta.error,
-            readyForApproval = meta.readyForApproval
+            readyForApproval = meta.readyForApproval,
+            hasApiKey = hasKey
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = GoalsUiState()
+        initialValue = GoalsUiState(hasApiKey = repository.hasApiKey())
     )
 
     fun currentYear(): Int = Calendar.getInstance().get(Calendar.YEAR)
@@ -278,6 +282,9 @@ class GoalsViewModel(
                 )
                 readyForApprovalFlow.value = result.readyForApproval ||
                     result.nextStage == GoalCreationStage.REVIEW_AND_APPROVE
+            } catch (e: CoachApiKeyMissingException) {
+                Log.w(TAG, "Coach turn missing API key")
+                chatErrorFlow.value = e.message
             } catch (e: CoachNetworkUnavailableException) {
                 Log.w(TAG, "Coach turn offline", e)
                 chatErrorFlow.value = e.message
@@ -326,6 +333,9 @@ class GoalsViewModel(
                 )
                 readyForApprovalFlow.value = result.readyForApproval ||
                     result.nextStage == GoalCreationStage.REVIEW_AND_APPROVE
+            } catch (e: CoachApiKeyMissingException) {
+                Log.w(TAG, "Retry missing API key")
+                chatErrorFlow.value = e.message
             } catch (e: CoachNetworkUnavailableException) {
                 Log.w(TAG, "Retry offline", e)
                 chatErrorFlow.value = e.message

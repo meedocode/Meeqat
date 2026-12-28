@@ -4,7 +4,9 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
-import com.example.ai.AppCheckDiagnostics
+import com.example.ai.GeminiApiException
+import com.example.ai.GeminiKeyStore
+import com.example.ai.GeminiRestClient
 import com.example.ai.GoalCoachConfig
 import com.example.domain.GoalsCalculator
 import com.example.model.ChatMessageRole
@@ -13,7 +15,6 @@ import com.example.model.CoachTurnResult
 import com.example.model.GoalChatMessage
 import com.example.model.GoalChatSession
 import com.example.model.GoalCreationStage
-import com.example.model.GoalCreationStageRecord
 import com.example.model.GoalIfThenRule
 import com.example.model.GoalPlan
 import com.example.model.GoalProgressEntry
@@ -21,51 +22,30 @@ import com.example.model.GoalStatus
 import com.example.model.GoalWithDetails
 import com.example.model.ManualGoalInput
 import com.example.model.VisionGoal
-import com.google.firebase.Firebase
-import com.google.firebase.ai.GenerativeModel
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.Content
-import com.google.firebase.ai.type.QuotaExceededException
-import com.google.firebase.ai.type.RequestTimeoutException
-import com.google.firebase.ai.type.ServerException
-import com.google.firebase.ai.type.ThinkingLevel
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
-import com.google.firebase.ai.type.thinkingConfig
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import java.io.IOException
 import java.util.UUID
 
 private const val TAG = "GoalCoachRepo"
 
-private val TRANSIENT_HTTP_REGEX = Regex("\\b(?:429|503|504)\\b")
-private val NON_TRANSIENT_HTTP_REGEX = Regex("\\b(?:400|401|403)\\b")
-private val TRANSIENT_PHRASES = listOf(
-    "unavailable",
-    "overloaded",
-    "high demand",
-    "resource exhausted",
-    "resource_exhausted",
-    "quota",
-    "rate limit",
-    "too many requests",
-    "deadline exceeded"
-)
-
 class CoachNetworkUnavailableException(message: String) : IOException(message)
+class CoachApiKeyMissingException(message: String) : IOException(message)
 
 class GoalCoachRepository(
     private val context: Context,
-    private val dao: GoalVisionDao
+    private val dao: GoalVisionDao,
+    private val keyStore: GeminiKeyStore = GeminiKeyStore.getInstance(context)
 ) {
+
+    val hasApiKeyFlow: StateFlow<Boolean> = keyStore.hasKeyFlow
+
+    fun hasApiKey(): Boolean = keyStore.hasApiKey()
+
+    fun getApiKeyMaskedHint(): String = keyStore.getMaskedHint()
 
     fun observeGoalsWithDetails(todayIso: String): Flow<List<GoalWithDetails>> = combine(
         dao.observeAllGoals(),
@@ -252,6 +232,17 @@ class GoalCoachRepository(
             dao.updateSessionDraft(sessionId, "", now)
         }
 
+        val apiKey = keyStore.getApiKey()
+        if (apiKey.isBlank()) {
+            throw CoachApiKeyMissingException(
+                if (isArabic) {
+                    "لم يتم إضافة مفتاح Gemini API بعد. أضف مفتاحك الخاص من الإعدادات لتشغيل المدرب الذكي على أي جهاز."
+                } else {
+                    "No Gemini API key configured yet. Add your personal key in Settings to use the AI Coach on any device."
+                }
+            )
+        }
+
         if (!isNetworkAvailable()) {
             throw CoachNetworkUnavailableException(
                 if (isArabic) {
@@ -268,7 +259,6 @@ class GoalCoachRepository(
             allMessages.dropLast(1).forEach { msg ->
                 val prev = lastOrNull()
                 if (prev != null && prev.role == msg.role) {
-                    // Replace consecutive same-role message with the latest one so turns strictly alternate
                     set(lastIndex, msg)
                 } else {
                     add(msg)
@@ -282,9 +272,10 @@ class GoalCoachRepository(
             trimmed
         }
         val priorHistory = dedupedPrior.map { msg ->
-            content(role = if (msg.role == ChatMessageRole.USER) "user" else "model") {
-                text(msg.content)
-            }
+            GeminiRestClient.RestMessage(
+                role = if (msg.role == ChatMessageRole.USER) "user" else "model",
+                text = msg.content
+            )
         }
         val currentStages = dao.getStagesForGoal(goalId).map { it.toDomain() }
         val completedSet = currentStages.filter { it.isCompleted }.map { it.stage }.toSet()
@@ -297,34 +288,15 @@ class GoalCoachRepository(
             completedStages = completedSet
         )
 
-        val primaryModel = createModel(
-            modelName = GoalCoachConfig.PRIMARY_MODEL_NAME,
-            thinkingLevel = GoalCoachConfig.PRIMARY_THINKING_LEVEL,
-            systemInstructionText = systemInstructionText
-        )
-        val fallbackModel = createModel(
-            modelName = GoalCoachConfig.FALLBACK_MODEL_NAME,
-            thinkingLevel = GoalCoachConfig.FALLBACK_THINKING_LEVEL,
-            systemInstructionText = systemInstructionText
+        val restResult = GeminiRestClient.generateCoachTurn(
+            apiKey = apiKey,
+            systemInstruction = systemInstructionText,
+            history = priorHistory,
+            userMessage = cleanText,
+            onModelActive = onPartialStatus
         )
 
-        val (rawJson, modelUsed) = runWithFallback(
-            primary = primaryModel,
-            fallback = fallbackModel
-        ) { model, modelName ->
-            val chat = model.startChat(history = priorHistory)
-            val buffer = StringBuilder()
-            onPartialStatus?.invoke(modelName)
-            chat.sendMessageStream(cleanText).collect { chunk ->
-                val delta = chunk.text
-                if (!delta.isNullOrEmpty()) {
-                    buffer.append(delta)
-                }
-            }
-            buffer.toString() to modelName
-        }
-
-        if (rawJson.isBlank()) {
+        if (restResult.rawText.isBlank()) {
             throw IOException(
                 if (isArabic) "أعاد النموذج استجابة فارغة. يرجى المحاولة مجدداً."
                 else "Model returned an empty response. Please try again."
@@ -332,10 +304,10 @@ class GoalCoachRepository(
         }
 
         val parsed = parseCoachTurnJson(
-            rawJson = rawJson,
+            rawJson = restResult.rawText,
             previousStage = session.currentStage,
             previouslyCompleted = completedSet,
-            modelUsed = modelUsed
+            modelUsed = restResult.modelUsed
         )
 
         applyCoachTurnToDatabase(
@@ -689,91 +661,63 @@ class GoalCoachRepository(
         )
     }
 
-    private fun createModel(
-        modelName: String,
-        thinkingLevel: ThinkingLevel,
-        systemInstructionText: String
-    ): GenerativeModel = Firebase.ai.generativeModel(
-        modelName = modelName,
-        generationConfig = generationConfig {
-            responseMimeType = "application/json"
-            responseSchema = GoalCoachConfig.coachResponseSchema
-            maxOutputTokens = GoalCoachConfig.MAX_OUTPUT_TOKENS
-            thinkingConfig = thinkingConfig {
-                this.thinkingLevel = thinkingLevel
-            }
-        },
-        systemInstruction = content { text(systemInstructionText) }
-    )
-
-    private suspend fun <T> runWithFallback(
-        primary: GenerativeModel,
-        fallback: GenerativeModel,
-        block: suspend (GenerativeModel, String) -> T
-    ): T {
-        try {
-            return withTimeout(GoalCoachConfig.PRIMARY_TIMEOUT_MS) {
-                block(primary, GoalCoachConfig.PRIMARY_MODEL_NAME)
-            }
-        } catch (e: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary model timed out; failing over to fallback", e)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!isTransientAiFailure(e)) {
-                throw e
-            }
-            Log.w(TAG, "Primary model hit transient failure; failing over to fallback", e)
-        }
-
-        return withTimeout(GoalCoachConfig.FALLBACK_TIMEOUT_MS) {
-            block(fallback, GoalCoachConfig.FALLBACK_MODEL_NAME)
-        }
-    }
-
-    private fun isTransientAiFailure(e: Exception): Boolean {
-        if (e is RequestTimeoutException || e is QuotaExceededException) return true
-        if (e is ServerException) {
-            val msg = e.message.orEmpty().lowercase()
-            if ("app check" in msg || NON_TRANSIENT_HTTP_REGEX.containsMatchIn(msg)) return false
-            return TRANSIENT_HTTP_REGEX.containsMatchIn(msg) ||
-                TRANSIENT_PHRASES.any { phrase -> phrase in msg }
-        }
-        return false
-    }
-
     fun formatCoachError(e: Exception, isArabic: Boolean): String {
+        if (e is CoachApiKeyMissingException) {
+            return e.message ?: if (isArabic) {
+                "يرجى إضافة مفتاح Gemini API من الإعدادات أولاً."
+            } else {
+                "Please add your Gemini API key in Settings first."
+            }
+        }
         val raw = e.message.orEmpty().trim()
         val lower = raw.lowercase()
         val shortDetail = raw.take(180).takeIf { it.isNotBlank() }?.let { "\n($it)" }.orEmpty()
-        val isAppCheckError = "app check" in lower || "appcheck" in lower || "attestation" in lower || "recaptcha" in lower
-        if (isAppCheckError) {
-            val provider = AppCheckDiagnostics.activeProvider
-            return if (isArabic) {
-                "تعذّر التحقق من أمان التطبيق (App Check: $provider). تأكد من الاتصال بالإنترنت وتحديث خدمات Google Play. إذا كان الـ APK مثبّتاً مباشرة خارج المعاينة، شغّل التطبيق من معاينة AI Studio أو سجّل رمز الجهاز في Firebase App Check.$shortDetail"
-            } else {
-                "Firebase App Check verification failed (provider: $provider). Ensure internet and Google Play Services are available. If this APK is sideloaded outside AI Studio preview, test in preview or allow the device token in Firebase App Check.$shortDetail"
+
+        if (e is GeminiApiException) {
+            return when (e.statusCode) {
+                400, 401, 403 -> {
+                    if ("api key" in lower || "api_key" in lower || "invalid" in lower || e.statusCode == 401 || e.statusCode == 403) {
+                        if (isArabic) {
+                            "مفتاح Gemini API غير صالح أو مقيّد الصلاحيات. تحقق منه في الإعدادات أو أنشئ مفتاحاً جديداً.$shortDetail"
+                        } else {
+                            "Your Gemini API key is invalid or restricted. Please verify it in Settings.$shortDetail"
+                        }
+                    } else {
+                        if (isArabic) {
+                            "تعذّر معالجة الطلب (${e.statusCode}).$shortDetail"
+                        } else {
+                            "Request failed (${e.statusCode}).$shortDetail"
+                        }
+                    }
+                }
+                429 -> {
+                    if (isArabic) {
+                        "تم تجاوز حد الطلبات المؤقت لمفتاح Gemini الخاص بك. انتظر قليلاً ثم أعد المحاولة.$shortDetail"
+                    } else {
+                        "Rate limit or quota reached for your Gemini API key. Wait a moment and retry.$shortDetail"
+                    }
+                }
+                404 -> {
+                    if (isArabic) {
+                        "النموذج المطلوب غير متاح حالياً لهذا المفتاح.$shortDetail"
+                    } else {
+                        "The requested Gemini model is unavailable for this API key.$shortDetail"
+                    }
+                }
+                else -> {
+                    if (isArabic) {
+                        "خطأ من خادم Gemini (${e.statusCode}). يرجى إعادة المحاولة.$shortDetail"
+                    } else {
+                        "Gemini server error (${e.statusCode}). Please retry.$shortDetail"
+                    }
+                }
             }
         }
-        if ("403" in lower || "permission_denied" in lower || "unauthenticated" in lower) {
-            return if (isArabic) {
-                "رفض الخادم الطلب بسبب صلاحيات الوصول أو التحقق. يرجى المحاولة لاحقاً.$shortDetail"
-            } else {
-                "The server rejected the request due to access or verification settings.$shortDetail"
-            }
-        }
-        if (e is QuotaExceededException || "429" in lower || "quota" in lower || "rate limit" in lower) {
-            return if (isArabic) {
-                "تم تجاوز حد الطلبات مؤقتاً. انتظر قليلاً ثم أعد المحاولة.$shortDetail"
-            } else {
-                "Rate limit or quota reached temporarily. Please wait a moment and retry.$shortDetail"
-            }
-        }
+
         return e.localizedMessage?.takeIf { it.isNotBlank() } ?: if (isArabic) {
-            "تعذّر الاتصال بخدمة المدرب الذكي. يرجى التحقق من الشبكة والمحاولة لاحقاً."
+            "تعذّر الاتصال بخدمة المدرب الذكي. يرجى التحقق من الشبكة ومفتاح API في الإعدادات."
         } else {
-            "Unable to reach the AI Coach right now. Please check your connection and try again."
+            "Unable to reach the AI Coach right now. Check your network and API key in Settings."
         }
     }
 

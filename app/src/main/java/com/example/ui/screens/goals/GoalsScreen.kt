@@ -18,6 +18,7 @@ fun GoalsScreen(
     viewModel: GoalsViewModel,
     isArabic: Boolean,
     onShowMessage: (String) -> Unit,
+    onOpenAiSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -72,6 +73,7 @@ fun GoalsScreen(
                     activeModelName = state.activeModelName,
                     errorMessage = state.chatErrorMessage,
                     readyForApproval = state.readyForApproval,
+                    hasApiKey = state.hasApiKey,
                     isArabic = isArabic,
                     onBack = { viewModel.navigateHome() },
                     onDraftChange = { viewModel.updateDraftText(it) },
@@ -79,6 +81,7 @@ fun GoalsScreen(
                     onStop = { viewModel.stopGeneration() },
                     onRetry = { viewModel.retryLastUserMessage(isArabic) },
                     onDismissError = { viewModel.clearChatError() },
+                    onOpenAiSettings = onOpenAiSettings,
                     onUpdateConfig = { year, minutes ->
                         viewModel.updateSessionConfig(year, minutes)
                     },

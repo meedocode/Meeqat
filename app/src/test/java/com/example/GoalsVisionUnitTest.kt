@@ -1,13 +1,18 @@
 package com.example
 
+import com.example.ai.GeminiRestClient
 import com.example.domain.GoalsCalculator
 import com.example.model.GoalCreationStage
 import com.example.model.GoalCreationStageRecord
 import com.example.model.GoalProgressEntry
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 class GoalsVisionUnitTest {
 
@@ -101,5 +106,94 @@ class GoalsVisionUnitTest {
         assertTrue(en.contains("30 minutes"))
         assertTrue(en.contains("one question at a time"))
         assertTrue(en.contains("20 minutes"))
+    }
+
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun buildCoachRequestJsonIncludesStrictSchemaThinkingAndAlternatingContents() {
+        val history = listOf(
+            GeminiRestClient.RestMessage(role = "user", text = "أريد حفظ القرآن"),
+            GeminiRestClient.RestMessage(role = "model", text = "كم دقيقة لديك يومياً؟")
+        )
+        val raw = GeminiRestClient.buildCoachRequestJson(
+            systemInstruction = "STRICT RULES",
+            history = history,
+            userMessage = "لدي 60 دقيقة يومياً",
+            thinkingLevel = "LOW",
+            maxOutputTokens = 4096
+        )
+        val moshi = Moshi.Builder().build()
+        val adapter = moshi.adapter<Map<String, Any?>>(
+            Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
+        )
+        val json = adapter.fromJson(raw)!!
+        val sysParts = (json["system_instruction"] as Map<String, Any?>)["parts"] as List<Map<String, Any?>>
+        assertEquals("STRICT RULES", sysParts[0]["text"])
+
+        val contents = json["contents"] as List<Map<String, Any?>>
+        assertEquals(3, contents.size)
+        assertEquals("user", contents[0]["role"])
+        assertEquals("model", contents[1]["role"])
+        assertEquals("user", contents[2]["role"])
+        val lastParts = contents[2]["parts"] as List<Map<String, Any?>>
+        assertEquals("لدي 60 دقيقة يومياً", lastParts[0]["text"])
+
+        val genConfig = json["generationConfig"] as Map<String, Any?>
+        assertEquals("application/json", genConfig["responseMimeType"])
+        assertEquals(4096.0, genConfig["maxOutputTokens"])
+        val thinking = genConfig["thinkingConfig"] as Map<String, Any?>
+        assertEquals("LOW", thinking["thinkingLevel"])
+
+        val schema = genConfig["responseSchema"] as Map<String, Any?>
+        val properties = schema["properties"] as Map<String, Any?>
+        val nextStage = properties["nextStage"] as Map<String, Any?>
+        val parsedStages = nextStage["enum"] as List<String>
+        assertEquals(GoalCreationStage.entries.map { it.name }, parsedStages)
+        assertFalse(raw.contains("key="))
+    }
+
+    @Test
+    fun extractTextFromResponseJsonSkipsThoughtPartsAndConcatenatesText() {
+        val response = """
+            {
+              "candidates": [
+                {
+                  "content": {
+                    "parts": [
+                      { "thought": true, "text": "internal reasoning" },
+                      { "text": "{\"replyMessage\":" },
+                      { "text": "\"أهلاً\"}" }
+                    ]
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val extracted = GeminiRestClient.extractTextFromResponseJson(response)
+        assertEquals("{\"replyMessage\":\"أهلاً\"}", extracted)
+    }
+
+    @Test(expected = IOException::class)
+    fun extractTextFromResponseJsonThrowsWhenCandidatesMissing() {
+        GeminiRestClient.extractTextFromResponseJson("{}")
+    }
+
+    @Test(expected = IOException::class)
+    fun extractTextFromResponseJsonThrowsWhenOnlyThoughtPartsExist() {
+        val response = """
+            {
+              "candidates": [
+                {
+                  "finishReason": "MAX_TOKENS",
+                  "content": {
+                    "parts": [
+                      { "thought": true, "text": "thinking only" }
+                    ]
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        GeminiRestClient.extractTextFromResponseJson(response)
     }
 }
