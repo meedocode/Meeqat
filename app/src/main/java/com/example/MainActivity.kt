@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -59,12 +61,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ai.configureAppCheck
 import com.example.model.ThemeMode
+import com.example.ui.GoalsViewModel
 import com.example.ui.MainTab
 import com.example.ui.MainViewModel
 import com.example.ui.screens.ScheduleScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StatsScreen
+import com.example.ui.screens.goals.GoalsScreen
 import com.example.ui.theme.MeeqatTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -79,16 +84,22 @@ class MainActivity : ComponentActivity() {
         MainViewModel.Factory(application)
     }
 
+    private val goalsViewModel: GoalsViewModel by viewModels {
+        GoalsViewModel.Factory(application)
+    }
+
     private val requestedTabFlow = MutableStateFlow<MainTab?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         requestedTabFlow.value = parseRequestedTab(intent)
         enableEdgeToEdge()
         setContent {
             val requestedTab by requestedTabFlow.collectAsStateWithLifecycle()
             MeeqatAppRoot(
                 viewModel = viewModel,
+                goalsViewModel = goalsViewModel,
                 requestedTab = requestedTab,
                 onConsumeRequestedTab = { requestedTabFlow.value = null },
                 onSyncSystemBars = { isDark ->
@@ -132,6 +143,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MeeqatAppRoot(
     viewModel: MainViewModel,
+    goalsViewModel: GoalsViewModel,
     requestedTab: MainTab?,
     onConsumeRequestedTab: () -> Unit,
     onSyncSystemBars: (Boolean) -> Unit
@@ -276,11 +288,13 @@ private fun MeeqatAppRoot(
                                     val selected = activeTab == tab
                                     val label = when (tab) {
                                         MainTab.SCHEDULE -> state.strings.navSchedule
+                                        MainTab.GOALS -> if (state.strings.isArabic) "أهدافي" else "Goals"
                                         MainTab.STATS -> state.strings.navStats
                                         MainTab.SETTINGS -> state.strings.navSettings
                                     }
                                     val icon = when (tab) {
                                         MainTab.SCHEDULE -> if (selected) Icons.Filled.CalendarToday else Icons.Outlined.CalendarToday
+                                        MainTab.GOALS -> if (selected) Icons.Filled.Flag else Icons.Outlined.Flag
                                         MainTab.STATS -> if (selected) Icons.Filled.BarChart else Icons.Outlined.BarChart
                                         MainTab.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
                                     }
@@ -330,11 +344,13 @@ private fun MeeqatAppRoot(
                                 val selected = activeTab == tab
                                 val label = when (tab) {
                                     MainTab.SCHEDULE -> state.strings.navSchedule
+                                    MainTab.GOALS -> if (state.strings.isArabic) "أهدافي" else "Goals"
                                     MainTab.STATS -> state.strings.navStats
                                     MainTab.SETTINGS -> state.strings.navSettings
                                 }
                                 val icon = when (tab) {
                                     MainTab.SCHEDULE -> if (selected) Icons.Filled.CalendarToday else Icons.Outlined.CalendarToday
+                                    MainTab.GOALS -> if (selected) Icons.Filled.Flag else Icons.Outlined.Flag
                                     MainTab.STATS -> if (selected) Icons.Filled.BarChart else Icons.Outlined.BarChart
                                     MainTab.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
                                 }
@@ -378,6 +394,15 @@ private fun MeeqatAppRoot(
                             onAddOneTimePreset = viewModel::addOneTimePreset,
                             onDeleteOneTimePreset = viewModel::deleteOneTimePreset,
                             onOpenLocationSettings = { activeTab = MainTab.SETTINGS },
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        MainTab.GOALS -> GoalsScreen(
+                            viewModel = goalsViewModel,
+                            isArabic = state.strings.isArabic,
+                            onShowMessage = { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            },
                             modifier = Modifier.weight(1f)
                         )
 

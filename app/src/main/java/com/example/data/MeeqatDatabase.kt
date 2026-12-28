@@ -12,13 +12,21 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TaskEntity::class,
         CompletionRecordEntity::class,
         WeekSnapshotEntity::class,
-        AppSettingsEntity::class
+        AppSettingsEntity::class,
+        VisionGoalEntity::class,
+        GoalPlanEntity::class,
+        GoalIfThenRuleEntity::class,
+        GoalChatSessionEntity::class,
+        GoalChatMessageEntity::class,
+        GoalProgressEntryEntity::class,
+        GoalCreationStageEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class MeeqatDatabase : RoomDatabase() {
     abstract fun meeqatDao(): MeeqatDao
+    abstract fun goalVisionDao(): GoalVisionDao
 
     companion object {
         @Volatile
@@ -119,6 +127,126 @@ abstract class MeeqatDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS vision_goals (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        description TEXT NOT NULL,
+                        motivation TEXT NOT NULL,
+                        desiredOutcome TEXT NOT NULL,
+                        targetDateIso TEXT,
+                        dailyMinutesAvailable INTEGER NOT NULL,
+                        targetYear INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        isPrimary INTEGER NOT NULL,
+                        rawPlanText TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS goal_plans (
+                        goalId TEXT NOT NULL PRIMARY KEY,
+                        dailyPlan TEXT NOT NULL,
+                        weeklyPlan TEXT NOT NULL,
+                        obstaclesAndSolutions TEXT NOT NULL,
+                        firstStep20Min TEXT NOT NULL,
+                        additionalNotes TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        FOREIGN KEY(goalId) REFERENCES vision_goals(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS goal_if_then_rules (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        goalId TEXT NOT NULL,
+                        triggerCondition TEXT NOT NULL,
+                        actionBehavior TEXT NOT NULL,
+                        sortOrder INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        FOREIGN KEY(goalId) REFERENCES vision_goals(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goal_if_then_rules_goalId ON goal_if_then_rules(goalId)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS goal_chat_sessions (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        goalId TEXT NOT NULL,
+                        targetYear INTEGER NOT NULL,
+                        dailyMinutesAvailable INTEGER NOT NULL,
+                        currentStageKey TEXT NOT NULL,
+                        draftMessage TEXT NOT NULL,
+                        collectedGoalsJson TEXT NOT NULL,
+                        isCompleted INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        FOREIGN KEY(goalId) REFERENCES vision_goals(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goal_chat_sessions_goalId ON goal_chat_sessions(goalId)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS goal_chat_messages (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        sessionId TEXT NOT NULL,
+                        role TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        stageKey TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        FOREIGN KEY(sessionId) REFERENCES goal_chat_sessions(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goal_chat_messages_sessionId ON goal_chat_messages(sessionId)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS goal_progress_entries (
+                        goalId TEXT NOT NULL,
+                        dateIso TEXT NOT NULL,
+                        completed INTEGER NOT NULL,
+                        minutesSpent INTEGER NOT NULL,
+                        missedReason TEXT NOT NULL,
+                        note TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        PRIMARY KEY(goalId, dateIso),
+                        FOREIGN KEY(goalId) REFERENCES vision_goals(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goal_progress_entries_goalId ON goal_progress_entries(goalId)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS goal_creation_stages (
+                        goalId TEXT NOT NULL,
+                        stageKey TEXT NOT NULL,
+                        isCompleted INTEGER NOT NULL,
+                        summary TEXT NOT NULL,
+                        completedAt INTEGER,
+                        PRIMARY KEY(goalId, stageKey),
+                        FOREIGN KEY(goalId) REFERENCES vision_goals(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goal_creation_stages_goalId ON goal_creation_stages(goalId)")
+            }
+        }
+
         fun getInstance(context: Context): MeeqatDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -126,7 +254,7 @@ abstract class MeeqatDatabase : RoomDatabase() {
                     MeeqatDatabase::class.java,
                     "meeqat_db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

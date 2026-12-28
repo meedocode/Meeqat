@@ -60,6 +60,7 @@ import kotlin.math.roundToInt
 
 enum class MainTab {
     SCHEDULE,
+    GOALS,
     STATS,
     SETTINGS
 }
