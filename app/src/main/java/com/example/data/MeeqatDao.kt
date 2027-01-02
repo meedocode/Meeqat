@@ -28,6 +28,12 @@ interface MeeqatDao {
     @Query("DELETE FROM tasks")
     suspend fun deleteAllTasks()
 
+    @Transaction
+    suspend fun replaceAllTasks(tasks: List<TaskEntity>) {
+        deleteAllTasks()
+        upsertTasks(tasks)
+    }
+
     @Query("SELECT * FROM completion_records")
     fun observeCompletionRecords(): Flow<List<CompletionRecordEntity>>
 

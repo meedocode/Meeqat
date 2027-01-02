@@ -63,6 +63,17 @@ enum class ScheduleViewMode {
     VERTICAL
 }
 
+enum class TimelineOrientation {
+    HORIZONTAL,
+    VERTICAL
+}
+
+enum class RecurringEditScope {
+    THIS_ONLY,
+    THIS_AND_FUTURE,
+    ALL
+}
+
 enum class StatsTimeframe {
     WEEK,
     MONTH,
@@ -204,7 +215,10 @@ data class AppSettings(
     val accentColorHex: String = "#0F5E4B",
     val weekStart: WeekStartDay = WeekStartDay.SATURDAY,
     val use12HourFormat: Boolean = false,
-    val defaultViewMode: ScheduleViewMode = ScheduleViewMode.VERTICAL,
+    val defaultViewMode: ScheduleViewMode = ScheduleViewMode.TIMELINE,
+    val timelineOrientation: TimelineOrientation = TimelineOrientation.HORIZONTAL,
+    val timelineFitMode: Boolean = true,
+    val timelineSnapMinutes: Int = 5,
     val timelineStartHour: Int = 4,
     val timelineEndHour: Int = 24,
     val timelineHeightDp: Int = 240,
@@ -233,6 +247,7 @@ data class ScheduledTask(
     val endDateIso: String? = null,
     val specificDateIso: String? = null,
     val sourcePresetId: String? = null,
+    val excludedDatesIso: Set<String> = emptySet(),
     val timeType: TaskTimeType = TaskTimeType.FIXED,
     val startMinutes: Int = 480,
     val durationMinutes: Int = 60,

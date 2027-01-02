@@ -30,12 +30,17 @@ data class TaskEntity(
     val startDateIso: String? = null,
     val endDateIso: String? = null,
     val specificDateIso: String? = null,
-    val sourcePresetId: String? = null
+    val sourcePresetId: String? = null,
+    val excludedDatesCsv: String = ""
 ) {
     fun toDomain(): ScheduledTask {
         val parsedDays = daysCsv.split(",")
             .mapNotNull { it.trim().toIntOrNull() }
             .filter { it in 0..6 }
+            .toSet()
+        val parsedExcluded = excludedDatesCsv.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
             .toSet()
         return ScheduledTask(
             id = id,
@@ -49,6 +54,7 @@ data class TaskEntity(
             endDateIso = endDateIso,
             specificDateIso = specificDateIso,
             sourcePresetId = sourcePresetId,
+            excludedDatesIso = parsedExcluded,
             timeType = runCatching { TaskTimeType.valueOf(timeType) }.getOrDefault(TaskTimeType.FIXED),
             startMinutes = startMinutes,
             durationMinutes = durationMinutes,
@@ -84,7 +90,8 @@ data class TaskEntity(
             startDateIso = task.startDateIso,
             endDateIso = task.endDateIso,
             specificDateIso = task.specificDateIso,
-            sourcePresetId = task.sourcePresetId
+            sourcePresetId = task.sourcePresetId,
+            excludedDatesCsv = task.excludedDatesIso.sorted().joinToString(",")
         )
     }
 }

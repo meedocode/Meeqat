@@ -19,6 +19,7 @@ object TaskScheduler {
      * every-N-days intervals, bounded date ranges, and one-time tasks.
      */
     fun matchesDate(task: ScheduledTask, dateIso: String): Boolean {
+        if (dateIso in task.excludedDatesIso) return false
         return when (task.recurrenceType) {
             RecurrenceType.ONE_TIME -> task.specificDateIso == dateIso
 

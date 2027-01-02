@@ -181,6 +181,20 @@ private fun MeeqatAppRoot(
         }
     }
 
+    val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.undoEventFlow.collect { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = event.undoLabel
+            )
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                viewModel.undoLastTaskChange()
+            }
+        }
+    }
+
     // Back button returns from sub-tabs to Schedule screen
     BackHandler(enabled = activeTab != MainTab.SCHEDULE) {
         activeTab = MainTab.SCHEDULE
@@ -380,6 +394,7 @@ private fun MeeqatAppRoot(
                     when (activeTab) {
                         MainTab.SCHEDULE -> ScheduleScreen(
                             state = state,
+                            canUndo = canUndo,
                             onSelectDate = viewModel::selectDate,
                             onPrevWeek = { viewModel.shiftWeek(-1) },
                             onNextWeek = { viewModel.shiftWeek(1) },
@@ -391,6 +406,15 @@ private fun MeeqatAppRoot(
                                 viewModel.toggleTaskCompletion(taskId, state.selectedDateIso)
                             },
                             onSaveTask = viewModel::saveTask,
+                            onCommitFixedDrag = viewModel::commitFixedTaskDrag,
+                            onCommitPrayerDrag = viewModel::commitPrayerLinkedTaskDrag,
+                            onUndoLastChange = viewModel::undoLastTaskChange,
+                            onSetScheduleViewMode = viewModel::updateScheduleViewMode,
+                            onSetTimelineOrientation = viewModel::updateTimelineOrientation,
+                            onSetTimelineFitMode = viewModel::updateTimelineFitMode,
+                            onSetTimelineZoomPercent = viewModel::updateTimelineZoomPercent,
+                            onSetTimelineSnapMinutes = viewModel::updateTimelineSnapMinutes,
+                            onSetTimelineRange = viewModel::updateTimelineRange,
                             onDuplicateTask = viewModel::duplicateTask,
                             onDeleteTask = viewModel::deleteTask,
                             onMoveUntimed = viewModel::moveUntimedTask,

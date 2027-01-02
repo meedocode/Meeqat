@@ -32,12 +32,15 @@ import com.example.model.PrayerMode
 import com.example.model.PrayerOffsetDirection
 import com.example.model.PrayerSettings
 import com.example.model.RecurrenceType
+import com.example.model.RecurringEditScope
 import com.example.model.ResolvedTask
+import com.example.model.ScheduleViewMode
 import com.example.model.ScheduledTask
 import com.example.model.StatsTimeframe
 import com.example.model.TaskCategory
 import com.example.model.TaskTimeType
 import com.example.model.ThemeMode
+import com.example.model.TimelineOrientation
 import com.example.model.UserGoal
 import com.example.model.WeekSnapshot
 import com.example.model.WeekStartDay
@@ -167,8 +170,25 @@ class MainViewModel(
     private val nowSecondsFlow = MutableStateFlow(DateUtils.currentSecondsOfDay())
     private val todayIsoFlow = MutableStateFlow(initialToday)
 
+    data class UndoEvent(val message: String, val undoLabel: String)
+
+    private data class UndoSnapshot(
+        val previousTasks: List<ScheduledTask>,
+        val label: String
+    )
+
     private val _snackbarFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val snackbarFlow: SharedFlow<String> = _snackbarFlow.asSharedFlow()
+
+    private val _undoEventFlow = MutableSharedFlow<UndoEvent>(extraBufferCapacity = 4)
+    val undoEventFlow: SharedFlow<UndoEvent> = _undoEventFlow.asSharedFlow()
+
+    private val _undoSnapshot = MutableStateFlow<UndoSnapshot?>(null)
+    val canUndo: StateFlow<Boolean> = MutableStateFlow(false).also { flow ->
+        viewModelScope.launch {
+            _undoSnapshot.collect { flow.value = it != null }
+        }
+    }
 
     var pendingBackupJson: String? = null
         private set
@@ -514,8 +534,20 @@ class MainViewModel(
             },
             recurrenceType = recurrenceType,
             intervalDays = intervalDays.coerceIn(2, 365),
-            startDateIso = if (recurrenceType == RecurrenceType.EVERY_N_DAYS || recurrenceType == RecurrenceType.DATE_RANGE) resolvedStart else null,
-            endDateIso = if (recurrenceType == RecurrenceType.EVERY_N_DAYS || recurrenceType == RecurrenceType.DATE_RANGE) resolvedEnd else null,
+            startDateIso = if (recurrenceType == RecurrenceType.EVERY_N_DAYS || recurrenceType == RecurrenceType.DATE_RANGE) {
+                resolvedStart
+            } else if (recurrenceType == RecurrenceType.WEEKDAYS) {
+                existingTask?.startDateIso
+            } else {
+                null
+            },
+            endDateIso = if (recurrenceType == RecurrenceType.EVERY_N_DAYS || recurrenceType == RecurrenceType.DATE_RANGE) {
+                resolvedEnd
+            } else if (recurrenceType == RecurrenceType.WEEKDAYS) {
+                existingTask?.endDateIso
+            } else {
+                null
+            },
             specificDateIso = if (recurrenceType == RecurrenceType.ONE_TIME) {
                 existingTask?.specificDateIso ?: uiState.value.selectedDateIso
             } else {
@@ -526,6 +558,7 @@ class MainViewModel(
             } else {
                 null
             },
+            excludedDatesIso = existingTask?.excludedDatesIso ?: emptySet(),
             timeType = timeType,
             startMinutes = startMinutes.coerceIn(0, 1435),
             durationMinutes = durationMinutes.coerceIn(5, 720),
@@ -696,30 +729,190 @@ class MainViewModel(
         emitMessage(strings.toastOneTimePresetDeleted)
     }
 
+    /**
+     * Legacy convenience drag updater for FIXED tasks. Preserves [TaskTimeType.FIXED].
+     */
     fun updateTaskTimeFromDrag(taskId: String, newStartMinutes: Int, newDurationMinutes: Int) {
         val existing = currentAllTasksCache.firstOrNull { it.id == taskId } ?: return
-        val clampedStart = newStartMinutes.coerceIn(0, 1425)
-        val maxDuration = (1440 - clampedStart).coerceAtLeast(15)
-        val clampedDuration = newDurationMinutes.coerceIn(15, maxDuration)
-
+        if (existing.timeType == TaskTimeType.PRAYER_LINKED) return
+        val clampedStart = newStartMinutes.coerceIn(0, 1435)
+        val maxDuration = (1440 - clampedStart).coerceAtLeast(5)
+        val clampedDuration = newDurationMinutes.coerceIn(5, maxDuration)
         val updated = existing.copy(
             timeType = TaskTimeType.FIXED,
             startMinutes = clampedStart,
             durationMinutes = clampedDuration
         )
+        commitTaskEditWithScope(
+            taskId = taskId,
+            scope = RecurringEditScope.ALL,
+            dateIso = uiState.value.selectedDateIso,
+            transform = { updated }
+        )
+    }
+
+    /**
+     * Commits a drag/resize edit for a FIXED task with full recurring-scope handling and Undo snapshot.
+     */
+    fun commitFixedTaskDrag(
+        taskId: String,
+        dateIso: String,
+        scope: RecurringEditScope,
+        newStartMinutes: Int,
+        newDurationMinutes: Int
+    ) {
+        val clampedStart = newStartMinutes.coerceIn(0, 1435)
+        val maxDuration = (1440 - clampedStart).coerceAtLeast(5)
+        val clampedDuration = newDurationMinutes.coerceIn(5, maxDuration)
+        commitTaskEditWithScope(
+            taskId = taskId,
+            scope = scope,
+            dateIso = dateIso,
+            transform = { original ->
+                original.copy(
+                    timeType = TaskTimeType.FIXED,
+                    startMinutes = clampedStart,
+                    durationMinutes = clampedDuration
+                )
+            }
+        )
+    }
+
+    /**
+     * Commits a drag/resize edit for a PRAYER_LINKED task while ALWAYS keeping
+     * [TaskTimeType.PRAYER_LINKED] intact (never converting to FIXED).
+     */
+    fun commitPrayerLinkedTaskDrag(
+        taskId: String,
+        dateIso: String,
+        scope: RecurringEditScope,
+        newDirection: PrayerOffsetDirection,
+        newOffsetMinutes: Int,
+        newDurationMinutes: Int
+    ) {
+        val clampedOffset = newOffsetMinutes.coerceIn(0, 180)
+        val clampedDuration = newDurationMinutes.coerceIn(5, 720)
+        commitTaskEditWithScope(
+            taskId = taskId,
+            scope = scope,
+            dateIso = dateIso,
+            transform = { original ->
+                original.copy(
+                    timeType = TaskTimeType.PRAYER_LINKED,
+                    offsetDirection = newDirection,
+                    offsetMinutes = clampedOffset,
+                    durationMinutes = clampedDuration
+                )
+            }
+        )
+    }
+
+    private fun commitTaskEditWithScope(
+        taskId: String,
+        scope: RecurringEditScope,
+        dateIso: String,
+        transform: (ScheduledTask) -> ScheduledTask
+    ) {
+        val existing = currentAllTasksCache.firstOrNull { it.id == taskId } ?: return
+        val strings = uiState.value.strings
+        val snapshotTasks = currentAllTasksCache.toList()
+        val effectiveScope = if (existing.recurrenceType == RecurrenceType.ONE_TIME) {
+            RecurringEditScope.ALL
+        } else {
+            scope
+        }
+
+        val tasksToUpsert = mutableListOf<ScheduledTask>()
+        when (effectiveScope) {
+            RecurringEditScope.ALL -> {
+                tasksToUpsert.add(transform(existing))
+            }
+
+            RecurringEditScope.THIS_ONLY -> {
+                val excluded = existing.copy(
+                    excludedDatesIso = existing.excludedDatesIso + dateIso
+                )
+                val overrideTask = transform(existing).copy(
+                    id = UUID.randomUUID().toString(),
+                    recurrenceType = RecurrenceType.ONE_TIME,
+                    specificDateIso = dateIso,
+                    days = emptySet(),
+                    startDateIso = null,
+                    endDateIso = null,
+                    excludedDatesIso = emptySet(),
+                    createdAt = System.currentTimeMillis()
+                )
+                tasksToUpsert.add(excluded)
+                tasksToUpsert.add(overrideTask)
+            }
+
+            RecurringEditScope.THIS_AND_FUTURE -> {
+                val yesterdayIso = DateUtils.addDays(dateIso, -1)
+                val hasStartedBefore = existing.startDateIso == null || existing.startDateIso < dateIso
+                if (hasStartedBefore) {
+                    val trimmedOriginal = existing.copy(
+                        endDateIso = yesterdayIso
+                    )
+                    val newSeries = transform(existing).copy(
+                        id = UUID.randomUUID().toString(),
+                        startDateIso = dateIso,
+                        endDateIso = existing.endDateIso,
+                        excludedDatesIso = existing.excludedDatesIso.filter { it >= dateIso }.toSet(),
+                        createdAt = System.currentTimeMillis()
+                    )
+                    tasksToUpsert.add(trimmedOriginal)
+                    tasksToUpsert.add(newSeries)
+                } else {
+                    tasksToUpsert.add(transform(existing))
+                }
+            }
+        }
+
+        _undoSnapshot.value = UndoSnapshot(
+            previousTasks = snapshotTasks,
+            label = if (strings.isArabic) "تراجع" else "Undo"
+        )
 
         viewModelScope.launch {
-            repository.upsertTask(updated)
+            repository.upsertTasks(tasksToUpsert)
+            val settings = uiState.value.settings
+            val activeWeek = DateUtils.weekStartIso(DateUtils.todayIso(), settings.weekStart)
+            repository.saveWeekSnapshot(activeWeek, settings)
+            val mergedIds = tasksToUpsert.mapTo(mutableSetOf()) { it.id }
+            val nextAllTasks = currentAllTasksCache.filterNot { it.id in mergedIds } + tasksToUpsert
+            reminderScheduler.rescheduleReminders(
+                settings = settings,
+                tasks = nextAllTasks,
+                completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
+                strings = strings
+            )
+            refreshWidgets()
+            _undoEventFlow.tryEmit(
+                UndoEvent(
+                    message = if (strings.isArabic) "تم تحديث وقت المهمة" else "Task time updated",
+                    undoLabel = if (strings.isArabic) "تراجع" else "Undo"
+                )
+            )
+        }
+    }
+
+    fun undoLastTaskChange() {
+        val snapshot = _undoSnapshot.value ?: return
+        _undoSnapshot.value = null
+        val strings = uiState.value.strings
+        viewModelScope.launch {
+            repository.replaceAllTasks(snapshot.previousTasks)
             val settings = uiState.value.settings
             val activeWeek = DateUtils.weekStartIso(DateUtils.todayIso(), settings.weekStart)
             repository.saveWeekSnapshot(activeWeek, settings)
             reminderScheduler.rescheduleReminders(
                 settings = settings,
-                tasks = currentAllTasksCache.filterNot { it.id == updated.id } + updated,
+                tasks = snapshot.previousTasks,
                 completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
-                strings = uiState.value.strings
+                strings = strings
             )
             refreshWidgets()
+            emitMessage(if (strings.isArabic) "تم التراجع عن آخر تعديل" else "Reverted last change")
         }
     }
 
@@ -776,6 +969,12 @@ class MainViewModel(
     }
 
     fun deleteTask(taskId: String) {
+        val snapshotTasks = currentAllTasksCache.toList()
+        val strings = uiState.value.strings
+        _undoSnapshot.value = UndoSnapshot(
+            previousTasks = snapshotTasks,
+            label = if (strings.isArabic) "تراجع" else "Undo"
+        )
         viewModelScope.launch {
             repository.deleteTask(taskId)
             val settings = uiState.value.settings
@@ -784,10 +983,15 @@ class MainViewModel(
                 settings = settings,
                 tasks = currentAllTasksCache.filterNot { it.id == taskId },
                 completedRecordIdsToday = currentRecordsCache[DateUtils.todayIso()].orEmpty(),
-                strings = uiState.value.strings
+                strings = strings
             )
             refreshWidgets()
-            emitMessage(uiState.value.strings.toastTaskDeleted)
+            _undoEventFlow.tryEmit(
+                UndoEvent(
+                    message = strings.toastTaskDeleted,
+                    undoLabel = if (strings.isArabic) "تراجع" else "Undo"
+                )
+            )
         }
     }
 
@@ -922,6 +1126,43 @@ class MainViewModel(
 
     fun updateTimeFormat(use12Hour: Boolean) {
         updateSettings(uiState.value.settings.copy(use12HourFormat = use12Hour))
+    }
+
+    fun updateScheduleViewMode(mode: ScheduleViewMode) {
+        updateSettings(uiState.value.settings.copy(defaultViewMode = mode))
+    }
+
+    fun updateTimelineOrientation(orientation: TimelineOrientation) {
+        updateSettings(uiState.value.settings.copy(timelineOrientation = orientation))
+    }
+
+    fun updateTimelineFitMode(fitMode: Boolean) {
+        updateSettings(uiState.value.settings.copy(timelineFitMode = fitMode))
+    }
+
+    fun updateTimelineZoomPercent(zoomPercent: Int) {
+        updateSettings(
+            uiState.value.settings.copy(
+                timelineFitMode = false,
+                timelineZoomPercent = zoomPercent.coerceIn(50, 400)
+            )
+        )
+    }
+
+    fun updateTimelineSnapMinutes(snapMinutes: Int) {
+        val safeSnap = if (snapMinutes <= 1) 1 else 5
+        updateSettings(uiState.value.settings.copy(timelineSnapMinutes = safeSnap))
+    }
+
+    fun updateTimelineRange(startHour: Int, endHour: Int) {
+        val safeStart = startHour.coerceIn(0, 22)
+        val safeEnd = endHour.coerceIn(safeStart + 1, 24)
+        updateSettings(
+            uiState.value.settings.copy(
+                timelineStartHour = safeStart,
+                timelineEndHour = safeEnd
+            )
+        )
     }
 
     fun updatePrayerMode(mode: PrayerMode) {

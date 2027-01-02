@@ -92,6 +92,10 @@ class MeeqatRepository(private val dao: MeeqatDao) {
         dao.deleteTaskById(taskId)
     }
 
+    suspend fun replaceAllTasks(tasks: List<ScheduledTask>) {
+        dao.replaceAllTasks(tasks.map { TaskEntity.fromDomain(it) })
+    }
+
     suspend fun toggleCompletion(dateIso: String, itemId: String) {
         dao.toggleCompletionRecord(dateIso, itemId)
     }

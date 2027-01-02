@@ -27,9 +27,16 @@ A bilingual **Arabic (RTL) & English (LTR)** Android app for daily prayer times,
   - **Untimed / Flexible** (sortable daily checklist items)
 - **Categories & Color Coding** with duplicate, edit, delete, and reorder support.
 
-### Daily Tracking & Views
-- **Timeline & Vertical Views** with week navigation, quick jump to today, and **Mosque Prayer Tracking** (*X/5* obligatory prayers).
-- **Weekly Snapshots** preserve past weeks' schedules, prayer times, and completion records accurately.
+### Daily Tracking & Dual-Track Timeline (v2.0.0)
+- **Dual-Track Timeline on One Shared Time Axis**:
+  - **Track 1 — Prayer-linked Tasks (`PRAYER_LINKED`)** and **Track 2 — Fixed-time Tasks (`FIXED`)**, aligned identically to a single geometric time axis.
+  - **Untimed Tasks (`UNTIMED`)** stay in their own separate checklist section below the timeline and are never placed inside either track.
+- **Horizontal & Vertical Views** (persisted across restarts) alongside the classic **Vertical List** view mode.
+- **Independent Prayer Markers Layer**: spans across both tracks with **48.dp pin-head completion checkboxes** for obligatory prayers, non-obligatory Sunrise reference line, and separate tap zones for prayer details without accidental toggling.
+- **Smart Visual Conflict Resolution**: full containment visually splits outer tasks around nested tasks (keeping a single `taskId` and completion state), while partial overlaps and 3+ clusters distribute sub-lanes inside the same track.
+- **Fit Timeline & Responsive Manual Zoom**: fits the visible hour range into the viewport or scales boxes, typography, padding, icons, and detail density together.
+- **Drag, Resize, Undo & Recurring Edit Scope**: hold to move, drag edges to resize (`5m` or `1m` snap) while keeping prayer-linked tasks prayer-linked, live preview tooltip, instant Undo (`Snackbar` + toolbar button), and scope chooser (*This instance only*, *This and future*, or *All instances*).
+- **Week Navigation & Snapshots**: quick jump to today, **Mosque Prayer Tracking** (*X/5* obligatory prayers), and weekly snapshots preserving past schedules, prayer times, and completion records.
 
 ### Statistics, Goals & Achievements
 - **Multi-Timeframe Analytics**: Week, Month, Year (with heatmap), and All-Time summaries.
@@ -69,7 +76,7 @@ All widgets adapt automatically as you resize them, sync with your in-app **lang
 - **Language:** Kotlin (`2.4.21`)
 - **UI:** Jetpack Compose + Material Design 3 (`Compose BOM 2024.09.00`)
 - **Architecture:** MVVM with `ViewModel`, `StateFlow`, and Kotlin Coroutines
-- **Local Database:** Room (`2.7.0`) with KSP (`2.3.5`) — offline-first, schema version 4 with non-destructive migrations (`MIGRATION_3_4`)
+- **Local Database:** Room (`2.7.0`) with KSP (`2.3.5`) — offline-first, schema version 5 with non-destructive migrations (`MIGRATION_1_2` → `MIGRATION_4_5`)
 - **Offline Privacy:** 100% local Room database & Data/SAF backup — no `INTERNET` permission, no embedded keys, no cloud SDKs required at runtime
 - **Serialization:** Moshi (`1.15.2`)
 - **Home Screen Widgets:** Native `AppWidgetProvider` + responsive `RemoteViews` with `Chronometer` live countdown
@@ -82,16 +89,17 @@ All widgets adapt automatically as you resize them, sync with your in-app **lang
 
 ```text
 app/src/main/java/com/example/
-├── MainActivity.kt              # App entry point, navigation, edge-to-edge insets & widget tab routing
-├── data/                        # Room database (v4), DAOs, entities & offline repositories
-├── domain/                      # PrayerCalculator, TaskScheduler, StatisticsCalculator, AchievementEngine, GoalsCalculator, GoalPromptBuilder, GoalPlanParser, DateUtils
+├── MainActivity.kt              # App entry point, navigation, edge-to-edge insets, undo snackbar & widget tab routing
+├── data/                        # Room database (v5), DAOs, entities & offline repositories
+├── domain/                      # PrayerCalculator, TaskScheduler, TimelineEngine, StatisticsCalculator, AchievementEngine, GoalsCalculator, GoalPromptBuilder, GoalPlanParser, DateUtils
 ├── i18n/                        # Bilingual Arabic & English string definitions
-├── model/                       # Core domain models & Goals/Vision models
+├── model/                       # Core domain models, Timeline preferences & Goals/Vision models
 ├── notifications/               # Prayer & task reminder scheduler and receiver
 ├── ui/
-│   ├── MainViewModel.kt         # Central schedule/stats/settings state & widget sync
+│   ├── MainViewModel.kt         # Central schedule/timeline/stats/settings state, Undo stack, recurring scopes & widget sync
 │   ├── GoalsViewModel.kt        # Goals & Vision offline state, prompt builder, import & execution logging
 │   ├── components/              # Reusable UI sheets & controls
+│   │   └── timeline/            # DualTrackTimelineView, TimelineToolbar, TimelineTaskBox, PrayerMarkerLayer
 │   ├── screens/                 # ScheduleScreen, StatsScreen, SettingsScreen
 │   │   └── goals/               # GoalsScreen, GoalsHomeScreen, GoalPromptBuilderScreen, GoalPlanningGuideScreen, GoalImportPlanScreen, GoalManualEditorScreen, GoalDetailScreen
 │   └── theme/                   # Material 3 colors, typography & shapes
@@ -114,7 +122,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ### Run Unit Tests
 ```bash
-./gradlew :app:testDebugUnitTest --tests com.example.ExampleUnitTest --tests com.example.GoalsVisionUnitTest
+./gradlew :app:testDebugUnitTest --tests com.example.ExampleUnitTest --tests com.example.GoalsVisionUnitTest --tests com.example.TimelineEngineUnitTest
 ```
 
 ### GitHub Actions CI
@@ -137,4 +145,4 @@ This repository includes `.github/workflows/build.yml`, which automatically buil
 ---
 
 ## Release Notes
-See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for the latest GitHub release notes (recommended tag: `v1.2.0`).
+See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for the latest GitHub release notes (recommended tag: `v2.0.0`).

@@ -26,13 +26,21 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.ViewTimeline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,16 +55,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.domain.DateUtils
 import com.example.model.OneTimeTaskPreset
 import com.example.model.PrayerKey
 import com.example.model.PrayerOffsetDirection
 import com.example.model.RecurrenceType
+import com.example.model.RecurringEditScope
+import com.example.model.ScheduleViewMode
 import com.example.model.ScheduledTask
 import com.example.model.TaskCategory
 import com.example.model.TaskTimeType
+import com.example.model.TimelineOrientation
 import com.example.ui.MeeqatUiState
 import com.example.ui.components.AddTaskChoiceSheet
 import com.example.ui.components.ManageTemplatesSheet
@@ -66,12 +79,18 @@ import com.example.ui.components.OneTimeTasksSheet
 import com.example.ui.components.TaskEditorSheet
 import com.example.ui.components.VerticalScheduleView
 import com.example.ui.components.WeekStrip
+import com.example.ui.components.categoryColor
+import com.example.ui.components.timeline.DualTrackTimelineView
+import com.example.ui.components.timeline.TimelineDragCommit
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.parseHexColor
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScheduleScreen(
     state: MeeqatUiState,
+    canUndo: Boolean,
     onSelectDate: (String) -> Unit,
     onPrevWeek: () -> Unit,
     onNextWeek: () -> Unit,
@@ -96,6 +115,15 @@ fun ScheduleScreen(
         category: TaskCategory,
         colorHex: String
     ) -> Boolean,
+    onCommitFixedDrag: (taskId: String, dateIso: String, scope: RecurringEditScope, startMinutes: Int, durationMinutes: Int) -> Unit,
+    onCommitPrayerDrag: (taskId: String, dateIso: String, scope: RecurringEditScope, direction: PrayerOffsetDirection, offsetMinutes: Int, durationMinutes: Int) -> Unit,
+    onUndoLastChange: () -> Unit,
+    onSetScheduleViewMode: (ScheduleViewMode) -> Unit,
+    onSetTimelineOrientation: (TimelineOrientation) -> Unit,
+    onSetTimelineFitMode: (Boolean) -> Unit,
+    onSetTimelineZoomPercent: (Int) -> Unit,
+    onSetTimelineSnapMinutes: (Int) -> Unit,
+    onSetTimelineRange: (Int, Int) -> Unit,
     onDuplicateTask: (String) -> Unit,
     onDeleteTask: (String) -> Unit,
     onMoveUntimed: (taskId: String, direction: Int) -> Unit,
@@ -121,6 +149,7 @@ fun ScheduleScreen(
     var isTemplatesOpen by remember { mutableStateOf(false) }
     var isCalendarOpen by remember { mutableStateOf(false) }
     var quickActionTask by remember { mutableStateOf<ScheduledTask?>(null) }
+    var pendingDragCommit by remember { mutableStateOf<TimelineDragCommit?>(null) }
     var isEditMode by rememberSaveable { mutableStateOf(false) }
 
     val prayersDone = state.selectedDateCompletedPrayers.size
@@ -311,35 +340,226 @@ fun ScheduleScreen(
                     }
                 }
 
-                VerticalScheduleView(
-                    strings = state.strings,
-                    prayerTimes = state.displayedPrayerTimes,
-                    timedTasks = state.timedTasks,
-                    untimedTasks = state.untimedTasks,
-                    completedPrayers = state.selectedDateCompletedPrayers,
-                    nextPrayerKey = if (state.selectedDateIso == state.todayIso) {
-                        state.nextPrayerInfo.prayer
-                    } else {
-                        null
-                    },
-                    use12HourFormat = state.settings.use12HourFormat,
-                    isEditMode = isEditMode,
-                    onTogglePrayer = onTogglePrayer,
-                    onToggleComplete = onToggleTaskComplete,
-                    onEditTask = { task ->
-                        editingTask = task
-                        prefilledTimeType = null
-                        isEditorOpen = true
-                    },
-                    onTaskLongPress = { task ->
-                        quickActionTask = task
-                    },
-                    onDeleteTask = onDeleteTask,
-                    onMoveUntimed = onMoveUntimed,
-                    onRequestAdd = {
-                        isAddChooserOpen = true
+                // View mode switch: Dual-Track Timeline vs Vertical List (persisted)
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("schedule_view_mode_row")
+                ) {
+                    SegmentedButton(
+                        selected = state.settings.defaultViewMode == ScheduleViewMode.TIMELINE,
+                        onClick = { onSetScheduleViewMode(ScheduleViewMode.TIMELINE) },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.ViewTimeline,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = state.strings.viewTimeline,
+                                maxLines = 1
+                            )
+                        },
+                        modifier = Modifier.testTag("view_mode_timeline_button")
+                    )
+                    SegmentedButton(
+                        selected = state.settings.defaultViewMode == ScheduleViewMode.VERTICAL,
+                        onClick = { onSetScheduleViewMode(ScheduleViewMode.VERTICAL) },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.ViewAgenda,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = state.strings.viewVertical,
+                                maxLines = 1
+                            )
+                        },
+                        modifier = Modifier.testTag("view_mode_vertical_button")
+                    )
+                }
+
+                if (state.settings.defaultViewMode == ScheduleViewMode.TIMELINE) {
+                    DualTrackTimelineView(
+                        strings = state.strings,
+                        prayerTimes = state.displayedPrayerTimes,
+                        timedTasks = state.timedTasks,
+                        untimedCount = state.untimedTasks.size,
+                        completedPrayers = state.selectedDateCompletedPrayers,
+                        nextPrayerKey = if (state.selectedDateIso == state.todayIso) {
+                            state.nextPrayerInfo.prayer
+                        } else {
+                            null
+                        },
+                        currentMinuteOfDay = if (state.selectedDateIso == state.todayIso) {
+                            state.currentMinuteOfDay
+                        } else {
+                            null
+                        },
+                        use12HourFormat = state.settings.use12HourFormat,
+                        orientation = state.settings.timelineOrientation,
+                        fitMode = state.settings.timelineFitMode,
+                        zoomPercent = state.settings.timelineZoomPercent,
+                        snapMinutes = state.settings.timelineSnapMinutes,
+                        startHour = state.settings.timelineStartHour,
+                        endHour = state.settings.timelineEndHour,
+                        canUndo = canUndo,
+                        onToggleOrientation = onSetTimelineOrientation,
+                        onToggleFitMode = onSetTimelineFitMode,
+                        onChangeZoomPercent = onSetTimelineZoomPercent,
+                        onToggleSnapMinutes = onSetTimelineSnapMinutes,
+                        onChangeTimeRange = onSetTimelineRange,
+                        onUndo = onUndoLastChange,
+                        onTogglePrayer = onTogglePrayer,
+                        onToggleComplete = onToggleTaskComplete,
+                        onTapTask = { task -> quickActionTask = task },
+                        onCommitDrag = { commit ->
+                            if (commit.task.recurrenceType == RecurrenceType.ONE_TIME) {
+                                when (commit) {
+                                    is TimelineDragCommit.Fixed -> onCommitFixedDrag(
+                                        commit.task.id,
+                                        state.selectedDateIso,
+                                        RecurringEditScope.ALL,
+                                        commit.newStartMinutes,
+                                        commit.newDurationMinutes
+                                    )
+                                    is TimelineDragCommit.PrayerLinked -> onCommitPrayerDrag(
+                                        commit.task.id,
+                                        state.selectedDateIso,
+                                        RecurringEditScope.ALL,
+                                        commit.newDirection,
+                                        commit.newOffsetMinutes,
+                                        commit.newDurationMinutes
+                                    )
+                                }
+                            } else {
+                                pendingDragCommit = commit
+                            }
+                        }
+                    )
+
+                    // Separate Untimed Tasks Section (NEVER placed inside either timeline track)
+                    if (state.untimedTasks.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = state.strings.untimedSectionTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${state.untimedTasks.count { it.isCompleted }}/${state.untimedTasks.size}",
+                                fontFamily = JetBrainsMonoFontFamily,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("timeline_separate_untimed_section")
+                        ) {
+                            state.untimedTasks.forEach { resolved ->
+                                val task = resolved.task
+                                val accent = parseHexColor(task.colorHex, categoryColor(task.category))
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .border(
+                                            1.dp,
+                                            accent.copy(alpha = 0.3f),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { quickActionTask = task }
+                                        .testTag("timeline_untimed_item_${task.id}")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Checkbox(
+                                            checked = resolved.isCompleted,
+                                            onCheckedChange = { onToggleTaskComplete(task.id) }
+                                        )
+                                        Text(
+                                            text = task.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            textDecoration = if (resolved.isCompleted) TextDecoration.LineThrough else null,
+                                            color = if (resolved.isCompleted) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (isEditMode) {
+                                            TextButton(
+                                                onClick = {
+                                                    editingTask = task
+                                                    prefilledTimeType = null
+                                                    isEditorOpen = true
+                                                }
+                                            ) {
+                                                Text(state.strings.editTask)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                )
+                } else {
+                    VerticalScheduleView(
+                        strings = state.strings,
+                        prayerTimes = state.displayedPrayerTimes,
+                        timedTasks = state.timedTasks,
+                        untimedTasks = state.untimedTasks,
+                        completedPrayers = state.selectedDateCompletedPrayers,
+                        nextPrayerKey = if (state.selectedDateIso == state.todayIso) {
+                            state.nextPrayerInfo.prayer
+                        } else {
+                            null
+                        },
+                        use12HourFormat = state.settings.use12HourFormat,
+                        isEditMode = isEditMode,
+                        onTogglePrayer = onTogglePrayer,
+                        onToggleComplete = onToggleTaskComplete,
+                        onEditTask = { task ->
+                            editingTask = task
+                            prefilledTimeType = null
+                            isEditorOpen = true
+                        },
+                        onTaskLongPress = { task ->
+                            quickActionTask = task
+                        },
+                        onDeleteTask = onDeleteTask,
+                        onMoveUntimed = onMoveUntimed,
+                        onRequestAdd = {
+                            isAddChooserOpen = true
+                        }
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(84.dp))
             }
@@ -453,11 +673,82 @@ fun ScheduleScreen(
     }
 
     quickActionTask?.let { task ->
+        val resolvedInfo = (state.timedTasks + state.untimedTasks).firstOrNull { it.task.id == task.id }
+        val isCompleted = resolvedInfo?.isCompleted == true
+        val timeSummary = when {
+            resolvedInfo?.resolvedStartMinutes != null && resolvedInfo.resolvedEndMinutes != null -> {
+                val s = DateUtils.formatDisplayTime(resolvedInfo.resolvedStartMinutes, state.settings.use12HourFormat, state.strings.isArabic, false)
+                val e = DateUtils.formatDisplayTime(resolvedInfo.resolvedEndMinutes, state.settings.use12HourFormat, state.strings.isArabic, true)
+                val dur = DateUtils.formatDuration(task.durationMinutes, state.strings.isArabic)
+                if (task.timeType == TaskTimeType.PRAYER_LINKED) {
+                    val dir = if (task.offsetDirection == PrayerOffsetDirection.BEFORE) state.strings.beforePrayer else state.strings.afterPrayer
+                    "$s – $e ($dur)\n$dir ${state.strings.prayerName(task.linkedPrayer)} · ${task.offsetMinutes}${state.strings.minutesShort}"
+                } else {
+                    "$s – $e ($dur)"
+                }
+            }
+            else -> state.strings.untimedLabel
+        }
+
         AlertDialog(
             onDismissRequest = { quickActionTask = null },
-            title = { Text(task.title, maxLines = 2) },
+            title = { Text(task.title, maxLines = 3) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (task.timeType == TaskTimeType.PRAYER_LINKED) Icons.Rounded.Mosque else Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = parseHexColor(task.colorHex, categoryColor(task.category)),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = timeSummary,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                    if (task.notes.isNotBlank()) {
+                        Text(
+                            text = task.notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                quickActionTask = null
+                                onToggleTaskComplete(task.id)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 10.dp)
+                            .testTag("quick_action_toggle_complete")
+                    ) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = if (isCompleted) {
+                                if (state.strings.isArabic) "إلغاء الإنجاز" else "Mark Incomplete"
+                            } else {
+                                if (state.strings.isArabic) "تحديد كمكتملة" else "Mark Complete"
+                            },
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -470,7 +761,8 @@ fun ScheduleScreen(
                                 prefilledTimeType = null
                                 isEditorOpen = true
                             }
-                            .padding(horizontal = 8.dp, vertical = 12.dp)
+                            .padding(horizontal = 8.dp, vertical = 10.dp)
+                            .testTag("quick_action_edit")
                     ) {
                         Icon(Icons.Rounded.Edit, contentDescription = null)
                         Text(state.strings.editTask, style = MaterialTheme.typography.bodyLarge)
@@ -485,7 +777,8 @@ fun ScheduleScreen(
                                 quickActionTask = null
                                 onDuplicateTask(task.id)
                             }
-                            .padding(horizontal = 8.dp, vertical = 12.dp)
+                            .padding(horizontal = 8.dp, vertical = 10.dp)
+                            .testTag("quick_action_duplicate")
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null)
                         Text(state.strings.duplicateTask, style = MaterialTheme.typography.bodyLarge)
@@ -500,7 +793,8 @@ fun ScheduleScreen(
                                 quickActionTask = null
                                 onDeleteTask(task.id)
                             }
-                            .padding(horizontal = 8.dp, vertical = 12.dp)
+                            .padding(horizontal = 8.dp, vertical = 10.dp)
+                            .testTag("quick_action_delete")
                     ) {
                         Icon(
                             Icons.Rounded.DeleteOutline,
@@ -518,6 +812,106 @@ fun ScheduleScreen(
             confirmButton = {
                 TextButton(onClick = { quickActionTask = null }) {
                     Text(state.strings.close)
+                }
+            }
+        )
+    }
+
+    // Recurring Edit Scope Dialog after dragging/resizing a repeating task
+    pendingDragCommit?.let { commit ->
+        fun applyScope(scope: RecurringEditScope) {
+            pendingDragCommit = null
+            when (commit) {
+                is TimelineDragCommit.Fixed -> onCommitFixedDrag(
+                    commit.task.id,
+                    state.selectedDateIso,
+                    scope,
+                    commit.newStartMinutes,
+                    commit.newDurationMinutes
+                )
+                is TimelineDragCommit.PrayerLinked -> onCommitPrayerDrag(
+                    commit.task.id,
+                    state.selectedDateIso,
+                    scope,
+                    commit.newDirection,
+                    commit.newOffsetMinutes,
+                    commit.newDurationMinutes
+                )
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = { pendingDragCommit = null },
+            title = {
+                Text(
+                    if (state.strings.isArabic) "تعديل مهمة متكررة" else "Edit Recurring Task"
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = if (state.strings.isArabic) {
+                            "كيف تريد تطبيق تغيير الوقت على «${commit.task.title}»؟"
+                        } else {
+                            "How would you like to apply this time change to \"${commit.task.title}\"?"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { applyScope(RecurringEditScope.THIS_ONLY) }
+                            .testTag("recurring_scope_this_only")
+                    ) {
+                        Text(
+                            text = if (state.strings.isArabic) "هذه المرة فقط (${state.selectedDateIso})" else "This instance only (${state.selectedDateIso})",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                        )
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { applyScope(RecurringEditScope.THIS_AND_FUTURE) }
+                            .testTag("recurring_scope_this_and_future")
+                    ) {
+                        Text(
+                            text = if (state.strings.isArabic) "هذه المرة والقادمة" else "This and future instances",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                        )
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { applyScope(RecurringEditScope.ALL) }
+                            .testTag("recurring_scope_all")
+                    ) {
+                        Text(
+                            text = if (state.strings.isArabic) "جميع المرات" else "All instances",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { pendingDragCommit = null }) {
+                    Text(state.strings.cancel)
                 }
             }
         )
