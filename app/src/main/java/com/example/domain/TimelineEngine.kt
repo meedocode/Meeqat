@@ -126,6 +126,20 @@ data class PrayerLinkedDragResult(
     val previewEndMinutes: Int
 )
 
+/**
+ * Result of non-overlapping label placement along the timeline axis.
+ * [trueOffsetPx] stays pinned strictly to the real prayer time so the pin head
+ * and dashed marker line never drift, while [labelCenterPx] and [tier] stagger
+ * nearby labels cleanly to prevent collisions.
+ */
+data class PrayerLabelLayout(
+    val key: String,
+    val trueOffsetPx: Float,
+    val labelCenterPx: Float,
+    val tier: Int,
+    val isStaggered: Boolean
+)
+
 object TimelineEngine {
 
     const val MIN_DURATION_MINUTES = 5
@@ -669,12 +683,87 @@ object TimelineEngine {
     }
 
     // -------------------------------------------------------------------------
+    // Prayer Marker Label Collision Avoidance
+    // -------------------------------------------------------------------------
+
+    /**
+     * Distributes prayer marker labels across [maxTiers] staggered rows/columns (and subtle
+     * edge clamping) so nearby prayer names/times NEVER overlap while leaving every pin head
+     * and dashed guide line locked strictly to its true time position ([PrayerLabelLayout.trueOffsetPx]).
+     */
+    fun layoutPrayerLabels(
+        items: List<Pair<String, Float>>,
+        totalSpanPx: Float,
+        labelSpanPx: Float,
+        labelGapPx: Float = 4f,
+        maxTiers: Int = 2
+    ): List<PrayerLabelLayout> {
+        if (items.isEmpty()) return emptyList()
+        val sorted = items.sortedBy { it.second }
+        val safeSpan = labelSpanPx.coerceAtLeast(16f)
+        val halfSpan = safeSpan / 2f
+        val safeTotal = totalSpanPx.coerceAtLeast(safeSpan)
+        val safeTiers = maxTiers.coerceAtLeast(1)
+
+        // Track the rightmost occupied edge for each tier
+        val tierLastEnd = FloatArray(safeTiers) { Float.NEGATIVE_INFINITY }
+
+        return sorted.map { (key, truePx) ->
+            // Clamp label center only within the visible axis bounds so text doesn't clip off edges
+            val clampedCenter = truePx.coerceIn(halfSpan, (safeTotal - halfSpan).coerceAtLeast(halfSpan))
+            val desiredStart = clampedCenter - halfSpan
+
+            // Pick lowest tier where this label fits without overlapping the previous label on that tier
+            var chosenTier = -1
+            for (tier in 0 until safeTiers) {
+                if (desiredStart >= tierLastEnd[tier] + labelGapPx) {
+                    chosenTier = tier
+                    break
+                }
+            }
+
+            val finalTier: Int
+            val finalCenter: Float
+            if (chosenTier >= 0) {
+                finalTier = chosenTier
+                finalCenter = clampedCenter
+            } else {
+                // All tiers crowded at desiredStart: pick the tier that frees earliest and nudge minimally
+                var bestTier = 0
+                var earliestEnd = tierLastEnd[0]
+                for (tier in 1 until safeTiers) {
+                    if (tierLastEnd[tier] < earliestEnd) {
+                        earliestEnd = tierLastEnd[tier]
+                        bestTier = tier
+                    }
+                }
+                finalTier = bestTier
+                val minStart = earliestEnd + labelGapPx
+                finalCenter = (minStart + halfSpan).coerceIn(
+                    halfSpan,
+                    (safeTotal - halfSpan).coerceAtLeast(halfSpan)
+                )
+            }
+
+            tierLastEnd[finalTier] = finalCenter + halfSpan
+            val shifted = finalTier > 0 || abs(finalCenter - truePx) > 2f
+            PrayerLabelLayout(
+                key = key,
+                trueOffsetPx = truePx,
+                labelCenterPx = finalCenter,
+                tier = finalTier,
+                isStaggered = shifted
+            )
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Responsive Zoom & Density Scaling
     // -------------------------------------------------------------------------
 
     /**
      * Scales text size, padding, icons, and visible detail density harmoniously
-     * with both actual box size AND manual zoom factor.
+     * with BOTH actual box dimensions (widthDp/heightDp) AND manual zoom factor.
      */
     fun computeBoxContentMetrics(
         lengthDp: Float,
@@ -683,36 +772,51 @@ object TimelineEngine {
         isHorizontalAxis: Boolean
     ): BoxContentMetrics {
         val clampedZoom = zoomScale.coerceIn(0.65f, 1.85f)
-        val primarySpan = if (isHorizontalAxis) lengthDp else thicknessDp
-        val crossSpan = if (isHorizontalAxis) thicknessDp else lengthDp
+        val widthDp = if (isHorizontalAxis) lengthDp else thicknessDp
+        val heightDp = if (isHorizontalAxis) thicknessDp else lengthDp
 
         val level = when {
-            primarySpan < 34f || lengthDp < 24f -> BoxDisplayLevel.ICON_ONLY
-            primarySpan < 76f || lengthDp < 44f -> BoxDisplayLevel.MINIMAL
-            primarySpan < 140f || (isHorizontalAxis && crossSpan < 54f) || (!isHorizontalAxis && lengthDp < 70f) ->
-                BoxDisplayLevel.COMPACT
+            widthDp < 32f || heightDp < 20f -> BoxDisplayLevel.ICON_ONLY
+            widthDp < 64f || heightDp < 32f -> BoxDisplayLevel.MINIMAL
+            widthDp < 108f || heightDp < 48f -> BoxDisplayLevel.COMPACT
             else -> BoxDisplayLevel.FULL
         }
 
+        // Smooth noticeable scaling with both zoom level and box geometry
+        val zoomFactor = (0.72f + 0.34f * clampedZoom).coerceIn(0.90f, 1.35f)
+        val heightScale = when {
+            heightDp < 26f -> 0.80f
+            heightDp < 38f -> 0.88f
+            heightDp < 54f -> 0.96f
+            else -> 1.0f
+        }
+        val widthScale = when {
+            widthDp < 48f -> 0.82f
+            widthDp < 78f -> 0.92f
+            else -> 1.0f
+        }
+        val sizeScale = zoomFactor * min(heightScale, widthScale)
+
         val baseTitleSp = when (level) {
-            BoxDisplayLevel.FULL -> 13f
-            BoxDisplayLevel.COMPACT -> 11.5f
-            BoxDisplayLevel.MINIMAL -> 10.5f
+            BoxDisplayLevel.FULL -> 13.5f
+            BoxDisplayLevel.COMPACT -> 11.8f
+            BoxDisplayLevel.MINIMAL -> 10.6f
             BoxDisplayLevel.ICON_ONLY -> 10f
         }
-        val scaledTitleSp = (baseTitleSp * (0.85f + 0.25f * clampedZoom)).coerceIn(10f, 16f)
-        val scaledMetaSp = (10f * (0.88f + 0.18f * clampedZoom)).coerceIn(9.5f, 12.5f)
+        val scaledTitleSp = (baseTitleSp * sizeScale).coerceIn(9.5f, 17f)
+        val scaledMetaSp = (10.2f * zoomFactor * heightScale).coerceIn(9f, 13f)
+
         val paddingDp = when (level) {
-            BoxDisplayLevel.FULL -> (8f * (0.85f + 0.2f * clampedZoom)).coerceIn(6f, 12f)
-            BoxDisplayLevel.COMPACT -> (6f * (0.85f + 0.15f * clampedZoom)).coerceIn(4f, 9f)
-            BoxDisplayLevel.MINIMAL -> 3f
+            BoxDisplayLevel.FULL -> (9f * zoomFactor).coerceIn(6f, 13f)
+            BoxDisplayLevel.COMPACT -> (6f * zoomFactor).coerceIn(4f, 9f)
+            BoxDisplayLevel.MINIMAL -> 3.5f
             BoxDisplayLevel.ICON_ONLY -> 2f
         }
         val iconSizeDp = when (level) {
-            BoxDisplayLevel.FULL -> (16f * (0.9f + 0.15f * clampedZoom)).coerceIn(14f, 20f)
-            BoxDisplayLevel.COMPACT -> 14f
-            BoxDisplayLevel.MINIMAL -> 13f
-            BoxDisplayLevel.ICON_ONLY -> 14f
+            BoxDisplayLevel.FULL -> (16f * zoomFactor).coerceIn(14f, 22f)
+            BoxDisplayLevel.COMPACT -> (13.5f * zoomFactor).coerceIn(12f, 16f)
+            BoxDisplayLevel.MINIMAL -> 12f
+            BoxDisplayLevel.ICON_ONLY -> 13f
         }
 
         return BoxContentMetrics(
@@ -721,12 +825,13 @@ object TimelineEngine {
             metaFontSizeSp = scaledMetaSp,
             paddingDp = paddingDp,
             iconSizeDp = iconSizeDp,
-            showTimeRange = level == BoxDisplayLevel.FULL || (level == BoxDisplayLevel.COMPACT && lengthDp >= 56f),
-            showDurationOrOffset = level == BoxDisplayLevel.FULL && lengthDp >= 90f,
-            showCheckbox = level == BoxDisplayLevel.FULL || (level == BoxDisplayLevel.COMPACT && crossSpan >= 42f && primarySpan >= 88f),
+            showTimeRange = level == BoxDisplayLevel.FULL ||
+                (level == BoxDisplayLevel.COMPACT && heightDp >= 38f && widthDp >= 64f),
+            showDurationOrOffset = level == BoxDisplayLevel.FULL && heightDp >= 64f && widthDp >= 112f,
+            showCheckbox = level == BoxDisplayLevel.FULL && heightDp >= 48f && widthDp >= 96f,
             showTitle = level != BoxDisplayLevel.ICON_ONLY,
             maxTitleLines = when {
-                level == BoxDisplayLevel.FULL && crossSpan >= 72f -> 2
+                level == BoxDisplayLevel.FULL && heightDp >= 74f -> 2
                 else -> 1
             }
         )

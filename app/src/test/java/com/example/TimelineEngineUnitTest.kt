@@ -380,4 +380,73 @@ class TimelineEngineUnitTest {
         assertTrue(full.titleFontSizeSp >= minimal.titleFontSizeSp)
         assertEquals("محاضرة", TimelineEngine.shortLabel("محاضرة الرياضيات المتقدمة", maxChars = 10))
     }
+
+    @Test
+    fun prayerLabelLayout_staggersClosePrayersWithoutMovingTruePinOffsets() {
+        // Fajr (100px) & Sunrise (112px) are way closer than labelSpanPx (46px)
+        val layouts = TimelineEngine.layoutPrayerLabels(
+            items = listOf(
+                "FAJR" to 100f,
+                "SUNRISE" to 112f,
+                "DHUHR" to 210f,
+                "ASR" to 290f,
+                "MAGHRIB" to 330f,
+                "ISHA" to 344f
+            ),
+            totalSpanPx = 360f,
+            labelSpanPx = 46f,
+            labelGapPx = 4f,
+            maxTiers = 2
+        )
+        val byKey = layouts.associateBy { it.key }
+        // True pin offsets MUST NEVER drift from exact prayer time positions
+        assertEquals(100f, byKey.getValue("FAJR").trueOffsetPx, 0.001f)
+        assertEquals(112f, byKey.getValue("SUNRISE").trueOffsetPx, 0.001f)
+        assertEquals(330f, byKey.getValue("MAGHRIB").trueOffsetPx, 0.001f)
+        assertEquals(344f, byKey.getValue("ISHA").trueOffsetPx, 0.001f)
+
+        // Nearby pairs MUST be placed on different tiers so labels never collide on the same row
+        assertTrue(byKey.getValue("FAJR").tier != byKey.getValue("SUNRISE").tier)
+        assertTrue(byKey.getValue("MAGHRIB").tier != byKey.getValue("ISHA").tier)
+
+        // Within every single tier, no two labels overlap
+        for (tier in 0..1) {
+            val onTier = layouts.filter { it.tier == tier }.sortedBy { it.labelCenterPx }
+            for (i in 1 until onTier.size) {
+                val prevEnd = onTier[i - 1].labelCenterPx + 23f
+                val currStart = onTier[i].labelCenterPx - 23f
+                assertTrue(
+                    "Labels overlap on tier $tier: ${onTier[i - 1].key} ($prevEnd) vs ${onTier[i].key} ($currStart)",
+                    currStart >= prevEnd - 0.1f
+                )
+            }
+        }
+    }
+
+    @Test
+    fun verticalAndZoomMetrics_scaleTextMeaningfullyAndStayCompactWhenSmall() {
+        val smallVert = TimelineEngine.computeBoxContentMetrics(
+            lengthDp = 24f,
+            thicknessDp = 120f,
+            zoomScale = 0.8f,
+            isHorizontalAxis = false
+        )
+        assertEquals(BoxDisplayLevel.MINIMAL, smallVert.level)
+        assertFalse(smallVert.showTimeRange)
+
+        val zoomLow = TimelineEngine.computeBoxContentMetrics(
+            lengthDp = 96f,
+            thicknessDp = 140f,
+            zoomScale = 0.75f,
+            isHorizontalAxis = false
+        )
+        val zoomHigh = TimelineEngine.computeBoxContentMetrics(
+            lengthDp = 160f,
+            thicknessDp = 140f,
+            zoomScale = 1.6f,
+            isHorizontalAxis = false
+        )
+        assertTrue(zoomHigh.titleFontSizeSp > zoomLow.titleFontSizeSp + 2.0f)
+        assertTrue(zoomHigh.paddingDp >= zoomLow.paddingDp)
+    }
 }

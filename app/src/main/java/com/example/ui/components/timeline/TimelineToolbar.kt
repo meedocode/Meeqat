@@ -3,12 +3,15 @@ package com.example.ui.components.timeline
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,19 +20,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewColumn
+import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +47,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,7 +62,9 @@ import kotlin.math.roundToInt
 @Composable
 fun TimelineToolbar(
     isArabic: Boolean,
+    palette: TimelinePalette,
     orientation: TimelineOrientation,
+    isEditMode: Boolean,
     fitMode: Boolean,
     zoomPercent: Int,
     snapMinutes: Int,
@@ -61,6 +72,7 @@ fun TimelineToolbar(
     endHour: Int,
     canUndo: Boolean,
     onToggleOrientation: (TimelineOrientation) -> Unit,
+    onToggleEditMode: (Boolean) -> Unit,
     onToggleFitMode: (Boolean) -> Unit,
     onChangeZoomPercent: (Int) -> Unit,
     onToggleSnapMinutes: (Int) -> Unit,
@@ -70,25 +82,24 @@ fun TimelineToolbar(
 ) {
     var showZoomRow by remember { mutableStateOf(false) }
     var showRangeDialog by remember { mutableStateOf(false) }
+    val isHorizontal = orientation == TimelineOrientation.HORIZONTAL
+    val isFineSnap = snapMinutes <= 1
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = palette.toolbarSurface,
         shape = RoundedCornerShape(16.dp),
         modifier = modifier
             .fillMaxWidth()
-            .border(
-                1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
-                RoundedCornerShape(16.dp)
-            )
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
             .testTag("timeline_toolbar")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            // Row 1: Prominent Orientation Pair + Gold-Highlighted Edit Mode Toggle + Undo
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -96,126 +107,39 @@ fun TimelineToolbar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Orientation Toggle (Horizontal <-> Vertical)
-                val isHorizontal = orientation == TimelineOrientation.HORIZONTAL
-                FilterChip(
-                    selected = true,
-                    onClick = {
-                        onToggleOrientation(
-                            if (isHorizontal) TimelineOrientation.VERTICAL
-                            else TimelineOrientation.HORIZONTAL
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (isHorizontal) Icons.Rounded.ViewAgenda else Icons.Rounded.ViewColumn,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = if (isHorizontal) {
-                                if (isArabic) "أفقي" else "Horizontal"
-                            } else {
-                                if (isArabic) "عمودي" else "Vertical"
-                            },
-                            maxLines = 1,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    modifier = Modifier.testTag("timeline_orientation_toggle")
+                ToolbarPillButton(
+                    text = if (isArabic) "عرض أفقي" else "Horizontal",
+                    icon = Icons.Rounded.ViewAgenda,
+                    selected = isHorizontal,
+                    palette = palette,
+                    onClick = { onToggleOrientation(TimelineOrientation.HORIZONTAL) },
+                    modifier = Modifier.testTag("timeline_orientation_horizontal")
                 )
 
-                // Fit Timeline Toggle
-                FilterChip(
-                    selected = fitMode,
-                    onClick = {
-                        onToggleFitMode(!fitMode)
-                        if (fitMode) showZoomRow = true
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.FitScreen,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = if (isArabic) "ملاءمة" else "Fit",
-                            maxLines = 1
-                        )
-                    },
-                    modifier = Modifier.testTag("timeline_fit_toggle")
+                ToolbarPillButton(
+                    text = if (isArabic) "عرض عمودي" else "Vertical",
+                    icon = Icons.Rounded.ViewColumn,
+                    selected = !isHorizontal,
+                    palette = palette,
+                    onClick = { onToggleOrientation(TimelineOrientation.VERTICAL) },
+                    modifier = Modifier.testTag("timeline_orientation_vertical")
                 )
 
-                // Manual Zoom Pill
-                FilterChip(
-                    selected = !fitMode || showZoomRow,
-                    onClick = { showZoomRow = !showZoomRow },
-                    label = {
-                        Text(
-                            text = if (fitMode) {
-                                if (isArabic) "تكبير" else "Zoom"
-                            } else {
-                                "$zoomPercent%"
-                            },
-                            fontFamily = if (fitMode) null else JetBrainsMonoFontFamily,
-                            maxLines = 1
-                        )
+                // Prominent Edit Mode toggle (gold border/glow when active, calm when normal)
+                ToolbarPillButton(
+                    text = if (isEditMode) {
+                        if (isArabic) "إنهاء التعديل" else "Done Editing"
+                    } else {
+                        if (isArabic) "وضع التعديل" else "Edit Mode"
                     },
-                    modifier = Modifier.testTag("timeline_zoom_button")
+                    icon = if (isEditMode) Icons.Rounded.Check else Icons.Rounded.Edit,
+                    selected = isEditMode,
+                    useStrongEditStyle = true,
+                    palette = palette,
+                    onClick = { onToggleEditMode(!isEditMode) },
+                    modifier = Modifier.testTag("timeline_edit_mode_toggle")
                 )
 
-                // Snap precision toggle (5m <-> 1m)
-                val isFineSnap = snapMinutes <= 1
-                FilterChip(
-                    selected = isFineSnap,
-                    onClick = { onToggleSnapMinutes(if (isFineSnap) 5 else 1) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Straighten,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = if (isFineSnap) {
-                                if (isArabic) "١ د" else "1m"
-                            } else {
-                                if (isArabic) "٥ د" else "5m"
-                            },
-                            fontFamily = JetBrainsMonoFontFamily,
-                            maxLines = 1
-                        )
-                    },
-                    modifier = Modifier.testTag("timeline_snap_toggle")
-                )
-
-                // Visible Time Range picker
-                FilterChip(
-                    selected = false,
-                    onClick = { showRangeDialog = true },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = String.format("%02d–%02d", startHour, endHour),
-                            fontFamily = JetBrainsMonoFontFamily,
-                            maxLines = 1
-                        )
-                    },
-                    modifier = Modifier.testTag("timeline_range_button")
-                )
-
-                // Undo action button
                 if (canUndo) {
                     FilledTonalIconButton(
                         onClick = onUndo,
@@ -230,15 +154,72 @@ fun TimelineToolbar(
                 }
             }
 
-            // Expandable Manual Zoom Slider Row
+            // Row 2: Fit Timeline, Manual Zoom, Snap Precision (5m/1m), Hour Range
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ToolbarPillButton(
+                    text = if (isArabic) "ملاءمة" else "Fit",
+                    icon = Icons.Rounded.FitScreen,
+                    selected = fitMode,
+                    palette = palette,
+                    onClick = {
+                        onToggleFitMode(!fitMode)
+                        if (fitMode) showZoomRow = true
+                    },
+                    modifier = Modifier.testTag("timeline_fit_toggle")
+                )
+
+                ToolbarPillButton(
+                    text = if (fitMode) {
+                        if (isArabic) "تكبير" else "Zoom"
+                    } else {
+                        "$zoomPercent%"
+                    },
+                    icon = Icons.Rounded.ZoomIn,
+                    selected = !fitMode || showZoomRow,
+                    palette = palette,
+                    mono = !fitMode,
+                    onClick = { showZoomRow = !showZoomRow },
+                    modifier = Modifier.testTag("timeline_zoom_button")
+                )
+
+                ToolbarPillButton(
+                    text = if (isFineSnap) {
+                        if (isArabic) "١ د" else "1m"
+                    } else {
+                        if (isArabic) "٥ د" else "5m"
+                    },
+                    icon = Icons.Rounded.Straighten,
+                    selected = isFineSnap,
+                    palette = palette,
+                    mono = true,
+                    onClick = { onToggleSnapMinutes(if (isFineSnap) 5 else 1) },
+                    modifier = Modifier.testTag("timeline_snap_toggle")
+                )
+
+                ToolbarPillButton(
+                    text = String.format("%02d–%02d", startHour, endHour),
+                    icon = Icons.Rounded.Schedule,
+                    selected = false,
+                    palette = palette,
+                    mono = true,
+                    onClick = { showRangeDialog = true },
+                    modifier = Modifier.testTag("timeline_range_button")
+                )
+            }
+
+            // Expandable Zoom Slider Row
             AnimatedVisibility(visible = showZoomRow || !fitMode) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
-                            RoundedCornerShape(12.dp)
-                        )
+                        .background(palette.toolbarChipBg, RoundedCornerShape(12.dp))
+                        .border(1.dp, palette.toolbarChipBorder, RoundedCornerShape(12.dp))
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -253,6 +234,7 @@ fun TimelineToolbar(
                         Icon(
                             imageVector = Icons.Rounded.Remove,
                             contentDescription = if (isArabic) "تصغير" else "Zoom out",
+                            tint = if (palette.isDark) palette.secondaryText else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -261,6 +243,11 @@ fun TimelineToolbar(
                         value = zoomPercent.toFloat(),
                         onValueChange = { onChangeZoomPercent(it.roundToInt()) },
                         valueRange = TimelineEngine.MIN_ZOOM_PERCENT.toFloat()..TimelineEngine.MAX_ZOOM_PERCENT.toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = palette.editModeAccent,
+                            activeTrackColor = palette.editModeAccent,
+                            inactiveTrackColor = palette.toolbarChipBorder
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("timeline_zoom_slider")
@@ -277,6 +264,7 @@ fun TimelineToolbar(
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = if (isArabic) "تكبير" else "Zoom in",
+                            tint = if (palette.isDark) palette.secondaryText else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -287,7 +275,7 @@ fun TimelineToolbar(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = palette.editModeAccent,
                         modifier = Modifier.padding(end = 8.dp)
                     )
                 }
@@ -371,5 +359,72 @@ fun TimelineToolbar(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ToolbarPillButton(
+    text: String,
+    icon: ImageVector,
+    selected: Boolean,
+    palette: TimelinePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    useStrongEditStyle: Boolean = false,
+    mono: Boolean = false
+) {
+    val bg: Color
+    val border: Color
+    val fg: Color
+    if (selected) {
+        bg = palette.toolbarActiveBg
+        border = palette.toolbarActiveBorder
+        fg = palette.toolbarActiveText
+    } else if (useStrongEditStyle) {
+        bg = palette.toolbarChipBg
+        border = palette.editModeBorder.copy(alpha = 0.55f)
+        fg = if (palette.isDark) palette.prayerPinGold else palette.editModeAccent
+    } else {
+        bg = palette.toolbarChipBg
+        border = palette.toolbarChipBorder
+        fg = if (palette.isDark) palette.secondaryText else MaterialTheme.colorScheme.onSurface
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(bg)
+                .border(
+                    width = if (selected || useStrongEditStyle) 1.3.dp else 1.dp,
+                    color = border,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                .padding(horizontal = 11.dp, vertical = 7.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = text,
+                fontFamily = if (mono) JetBrainsMonoFontFamily else null,
+                fontSize = 12.sp,
+                fontWeight = if (selected || useStrongEditStyle) FontWeight.Bold else FontWeight.Medium,
+                color = fg,
+                maxLines = 1
+            )
+        }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,11 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mosque
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,10 +41,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -54,15 +59,16 @@ import com.example.model.PrayerKey
 import com.example.model.ResolvedTask
 import com.example.model.ScheduledTask
 import com.example.model.TimelineOrientation
-import com.example.ui.components.prayerColor
 import com.example.ui.theme.JetBrainsMonoFontFamily
 
 /**
  * Dual-track Timeline built on ONE shared geometric time axis:
- * - Track 1: Prayer-linked tasks (`PRAYER_LINKED`) — top in Horizontal, start side in Vertical.
- * - Track 2: Fixed-time tasks (`FIXED`) — bottom in Horizontal, end side in Vertical.
+ * - Track 1: Prayer-linked tasks (`PRAYER_LINKED`) — solid opaque emerald.
+ * - Track 2: Fixed-time tasks (`FIXED`) — solid opaque purple.
  * - Untimed tasks (`UNTIMED`) never enter either track.
- * - Independent PrayerMarkerLayer spans across BOTH tracks with pin-head Checkboxes.
+ * - Independent PrayerMarkerLayer places gold teardrop pin heads at the TOP/START
+ *   with calm name+time labels above/beside and dashed gold lines spanning BOTH tracks.
+ * - Real Normal Mode vs Edit Mode separation wired end-to-end.
  */
 @Composable
 fun DualTrackTimelineView(
@@ -75,6 +81,7 @@ fun DualTrackTimelineView(
     currentMinuteOfDay: Int?,
     use12HourFormat: Boolean,
     orientation: TimelineOrientation,
+    isEditMode: Boolean,
     fitMode: Boolean,
     zoomPercent: Int,
     snapMinutes: Int,
@@ -82,6 +89,7 @@ fun DualTrackTimelineView(
     endHour: Int,
     canUndo: Boolean,
     onToggleOrientation: (TimelineOrientation) -> Unit,
+    onToggleEditMode: (Boolean) -> Unit,
     onToggleFitMode: (Boolean) -> Unit,
     onChangeZoomPercent: (Int) -> Unit,
     onToggleSnapMinutes: (Int) -> Unit,
@@ -94,6 +102,7 @@ fun DualTrackTimelineView(
     modifier: Modifier = Modifier
 ) {
     var infoPrayerKey by remember { mutableStateOf<PrayerKey?>(null) }
+    val palette = rememberTimelinePalette()
     val isHorizontal = orientation == TimelineOrientation.HORIZONTAL
     val zoomScale = if (fitMode) 1f else (zoomPercent / 100f)
 
@@ -105,7 +114,9 @@ fun DualTrackTimelineView(
     ) {
         TimelineToolbar(
             isArabic = strings.isArabic,
+            palette = palette,
             orientation = orientation,
+            isEditMode = isEditMode,
             fitMode = fitMode,
             zoomPercent = zoomPercent,
             snapMinutes = snapMinutes,
@@ -113,6 +124,7 @@ fun DualTrackTimelineView(
             endHour = endHour,
             canUndo = canUndo,
             onToggleOrientation = onToggleOrientation,
+            onToggleEditMode = onToggleEditMode,
             onToggleFitMode = onToggleFitMode,
             onChangeZoomPercent = onChangeZoomPercent,
             onToggleSnapMinutes = onToggleSnapMinutes,
@@ -120,131 +132,183 @@ fun DualTrackTimelineView(
             onUndo = onUndo
         )
 
-        // Subtle track legend + excluded untimed indicator
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+        // Subtle live mode hint
+        if (isEditMode) {
+            Surface(
+                color = palette.editModeBg,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, palette.editModeBorder.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                    .testTag("timeline_edit_mode_banner")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Mosque,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = if (strings.isArabic) "مرتبطة بالصلاة" else "Prayer-linked",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = if (strings.isArabic) "أوقات ثابتة" else "Fixed-time",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            if (untimedCount > 0) {
                 Text(
-                    text = if (strings.isArabic) "$untimedCount غير محددة بالأسفل" else "$untimedCount untimed below",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = if (strings.isArabic) {
+                        "وضع التعديل نشط • اضغط لفتح التفاصيل • اضغط مطولاً لتحريك المهمة • اسحب الحواف الذهبية لتغيير المدة"
+                    } else {
+                        "Edit Mode active • Tap for details • Hold to move • Drag gold handles to resize"
+                    },
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.toolbarActiveText,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                 )
             }
         }
 
-        // Main Dual-Track Timeline Surface
+        // Main Opaque Dual-Track Timeline Card
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = palette.cardBackground,
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                    RoundedCornerShape(18.dp)
-                )
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
         ) {
-            if (isHorizontal) {
-                HorizontalDualTrackCanvas(
-                    strings = strings,
-                    prayerTimes = prayerTimes,
-                    timedTasks = timedTasks,
-                    completedPrayers = completedPrayers,
-                    nextPrayerKey = nextPrayerKey,
-                    currentMinuteOfDay = currentMinuteOfDay,
-                    use12HourFormat = use12HourFormat,
-                    fitMode = fitMode,
-                    zoomPercent = zoomPercent,
-                    zoomScale = zoomScale,
-                    snapMinutes = snapMinutes,
-                    startHour = startHour,
-                    endHour = endHour,
-                    onTogglePrayer = onTogglePrayer,
-                    onShowPrayerInfo = { infoPrayerKey = it },
-                    onToggleComplete = onToggleComplete,
-                    onTapTask = onTapTask,
-                    onCommitDrag = onCommitDrag
-                )
-            } else {
-                VerticalDualTrackCanvas(
-                    strings = strings,
-                    prayerTimes = prayerTimes,
-                    timedTasks = timedTasks,
-                    completedPrayers = completedPrayers,
-                    nextPrayerKey = nextPrayerKey,
-                    currentMinuteOfDay = currentMinuteOfDay,
-                    use12HourFormat = use12HourFormat,
-                    fitMode = fitMode,
-                    zoomPercent = zoomPercent,
-                    zoomScale = zoomScale,
-                    snapMinutes = snapMinutes,
-                    startHour = startHour,
-                    endHour = endHour,
-                    onTogglePrayer = onTogglePrayer,
-                    onShowPrayerInfo = { infoPrayerKey = it },
-                    onToggleComplete = onToggleComplete,
-                    onTapTask = onTapTask,
-                    onCommitDrag = onCommitDrag
-                )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (isHorizontal) {
+                    HorizontalDualTrackCanvas(
+                        strings = strings,
+                        palette = palette,
+                        prayerTimes = prayerTimes,
+                        timedTasks = timedTasks,
+                        completedPrayers = completedPrayers,
+                        nextPrayerKey = nextPrayerKey,
+                        currentMinuteOfDay = currentMinuteOfDay,
+                        use12HourFormat = use12HourFormat,
+                        isEditMode = isEditMode,
+                        fitMode = fitMode,
+                        zoomPercent = zoomPercent,
+                        zoomScale = zoomScale,
+                        snapMinutes = snapMinutes,
+                        startHour = startHour,
+                        endHour = endHour,
+                        onTogglePrayer = onTogglePrayer,
+                        onShowPrayerInfo = { infoPrayerKey = it },
+                        onToggleComplete = onToggleComplete,
+                        onTapTask = onTapTask,
+                        onCommitDrag = onCommitDrag
+                    )
+                } else {
+                    VerticalDualTrackCanvas(
+                        strings = strings,
+                        palette = palette,
+                        prayerTimes = prayerTimes,
+                        timedTasks = timedTasks,
+                        completedPrayers = completedPrayers,
+                        nextPrayerKey = nextPrayerKey,
+                        currentMinuteOfDay = currentMinuteOfDay,
+                        use12HourFormat = use12HourFormat,
+                        isEditMode = isEditMode,
+                        fitMode = fitMode,
+                        zoomPercent = zoomPercent,
+                        zoomScale = zoomScale,
+                        snapMinutes = snapMinutes,
+                        startHour = startHour,
+                        endHour = endHour,
+                        onTogglePrayer = onTogglePrayer,
+                        onShowPrayerInfo = { infoPrayerKey = it },
+                        onToggleComplete = onToggleComplete,
+                        onTapTask = onTapTask,
+                        onCommitDrag = onCommitDrag
+                    )
+                }
+
+                // Subtle Bottom Info & Legend Strip (matching mockup)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.infoStripBackground)
+                        .border(
+                            width = 0.7.dp,
+                            color = palette.cardBorder
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = palette.mutedText,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (strings.isArabic) {
+                                "محور زمني موحد • خطوط الصلاة تمتد عبر المسارين"
+                            } else {
+                                "Unified axis • Prayer lines span both tracks"
+                            },
+                            fontSize = 10.sp,
+                            color = palette.mutedText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.prayerTrackDot)
+                            )
+                            Text(
+                                text = if (strings.isArabic) "بالصلاة" else "Prayer",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (palette.isDark) palette.secondaryText else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.fixedTrackDot)
+                            )
+                            Text(
+                                text = if (strings.isArabic) "ثابتة" else "Fixed",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (palette.isDark) palette.secondaryText else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        // Concise gesture tip
-        Text(
-            text = if (strings.isArabic) {
-                "اضغط طويلاً لتحريك المهمة • اسحب الحواف لتغيير المدة • اضغط على دبوس الصلاة لإنجازها"
-            } else {
-                "Hold to move task • Drag edges to resize • Tap prayer pin to check off"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-            modifier = Modifier.padding(horizontal = 6.dp)
-        )
+        // Quiet normal-mode tip
+        if (!isEditMode) {
+            Text(
+                text = if (strings.isArabic) {
+                    "اضغط على المهمة لإنجازها • اضغط مطولاً للتفاصيل • فعّل «وضع التعديل» للتحريك وتغيير المدة"
+                } else {
+                    "Tap task to complete • Hold for details • Enable Edit Mode to move or resize"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                modifier = Modifier.padding(horizontal = 6.dp)
+            )
+        }
     }
 
     // Prayer Info Dialog (never accidentally toggles completion)
@@ -252,7 +316,6 @@ fun DualTrackTimelineView(
         val minute = prayerTimes.timeFor(key)
         val timeText = DateUtils.formatDisplayTime(minute, use12HourFormat, strings.isArabic, false)
         val isCompleted = key in completedPrayers
-        val accent = prayerColor(key)
         AlertDialog(
             onDismissRequest = { infoPrayerKey = null },
             title = {
@@ -263,7 +326,7 @@ fun DualTrackTimelineView(
                     Icon(
                         imageVector = Icons.Rounded.Mosque,
                         contentDescription = null,
-                        tint = accent
+                        tint = palette.prayerPinGold
                     )
                     Text(strings.prayerName(key))
                 }
@@ -275,7 +338,7 @@ fun DualTrackTimelineView(
                         fontFamily = JetBrainsMonoFontFamily,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = accent
+                        color = palette.prayerPinGold
                     )
                     Text(
                         text = if (!key.isObligatory) {
@@ -283,7 +346,7 @@ fun DualTrackTimelineView(
                         } else if (isCompleted) {
                             if (strings.isArabic) "مسجّلة كمصلّاة في المسجد" else "Marked completed in Mosque"
                         } else {
-                            if (strings.isArabic) "اضغط على دبوس الصلاة لتسجيل الإنجاز" else "Tap the prayer pin head to mark complete"
+                            if (strings.isArabic) "اضغط على دبوس الصلاة الذهبي لتسجيل الإنجاز" else "Tap the gold prayer pin head to mark complete"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -320,12 +383,14 @@ fun DualTrackTimelineView(
 @Composable
 private fun HorizontalDualTrackCanvas(
     strings: AppStrings,
+    palette: TimelinePalette,
     prayerTimes: DayPrayerTimes,
     timedTasks: List<ResolvedTask>,
     completedPrayers: Set<PrayerKey>,
     nextPrayerKey: PrayerKey?,
     currentMinuteOfDay: Int?,
     use12HourFormat: Boolean,
+    isEditMode: Boolean,
     fitMode: Boolean,
     zoomPercent: Int,
     zoomScale: Float,
@@ -339,17 +404,18 @@ private fun HorizontalDualTrackCanvas(
     onCommitDrag: (TimelineDragCommit) -> Unit
 ) {
     val density = LocalDensity.current
-    val trackHeightDp = (108f * (0.9f + 0.12f * zoomScale)).coerceIn(96f, 150f).dp
-    val axisBandDp = 52.dp
-    val totalHeightDp = trackHeightDp + axisBandDp + trackHeightDp
+    val railWidthDp = 62.dp
+    val trackHeightDp = (104f * (0.90f + 0.14f * zoomScale)).coerceIn(94f, 156f).dp
+    val axisBandDp = 34.dp
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
             .testTag("timeline_horizontal_view")
     ) {
-        val viewportPx = with(density) { (maxWidth - 16.dp).coerceAtLeast(220.dp).toPx() }
+        // Subtract pinned side track rail width so Fit Timeline fits startHour..endHour with zero scroll!
+        val gridViewportWidthDp = (maxWidth - railWidthDp).coerceAtLeast(200.dp)
+        val viewportPx = with(density) { gridViewportWidthDp.toPx() }
         val axis = remember(startHour, endHour, viewportPx, fitMode, zoomPercent) {
             TimelineEngine.createAxisScale(
                 startHour = startHour,
@@ -363,192 +429,341 @@ private fun HorizontalDualTrackCanvas(
             TimelineEngine.buildDualTrackLayout(timedTasks, axis)
         }
 
+        val labelSpanPx = with(density) { 46.dp.toPx() }
+        val labelGapPx = with(density) { 3.dp.toPx() }
+        val (visiblePrayers, labelLayouts) = remember(
+            prayerTimes,
+            axis,
+            labelSpanPx,
+            labelGapPx
+        ) {
+            computePrayerLabelPlan(
+                prayerTimes = prayerTimes,
+                axis = axis,
+                labelSpanPx = labelSpanPx,
+                labelGapPx = labelGapPx,
+                maxTiers = 2
+            )
+        }
+
+        val hasSecondTier = remember(labelLayouts) {
+            labelLayouts.values.any { it.tier > 0 }
+        }
+        val headerHeightDp = if (hasSecondTier) 98.dp else 68.dp
+        val totalHeightDp = headerHeightDp + trackHeightDp + axisBandDp + trackHeightDp
+
         val axisWidthDp = with(density) { axis.totalPixels.toDp() }
+        val headerHeightPx = with(density) { headerHeightDp.toPx() }
         val trackHeightPx = with(density) { trackHeightDp.toPx() }
         val axisBandPx = with(density) { axisBandDp.toPx() }
         val totalHeightPx = with(density) { totalHeightDp.toPx() }
-        val axisCenterPx = trackHeightPx + axisBandPx / 2f
+        val track1TopPx = headerHeightPx
+        val axisTopPx = headerHeightPx + trackHeightPx
+        val track2TopPx = headerHeightPx + trackHeightPx + axisBandPx
 
-        val gridLineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
-        val axisBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
-        val nowColor = MaterialTheme.colorScheme.error
-
-        // Use deterministic LTR coordinate space for the time grid while keeping text content RTL-aware
+        // Deterministic LTR coordinate frame for the time axis while keeping labels RTL-friendly
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            val scrollMod = if (fitMode) Modifier else Modifier.horizontalScroll(rememberScrollState())
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .then(scrollMod)
-            ) {
-                Box(
+            Row(modifier = Modifier.fillMaxWidth()) {
+                // Pinned Side Track Label Rails (emerald Track 1 + purple Track 2)
+                Column(
                     modifier = Modifier
-                        .width(axisWidthDp)
+                        .width(railWidthDp)
                         .height(totalHeightDp)
                 ) {
-                    // Shared axis background band + hour grid lines + Now line
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawRect(
-                            color = axisBgColor,
-                            topLeft = Offset(0f, trackHeightPx),
-                            size = androidx.compose.ui.geometry.Size(size.width, axisBandPx)
-                        )
-                        // Horizontal track dividers
-                        drawLine(
-                            color = gridLineColor,
-                            start = Offset(0f, trackHeightPx),
-                            end = Offset(size.width, trackHeightPx),
-                            strokeWidth = 1.2f
-                        )
-                        drawLine(
-                            color = gridLineColor,
-                            start = Offset(0f, trackHeightPx + axisBandPx),
-                            end = Offset(size.width, trackHeightPx + axisBandPx),
-                            strokeWidth = 1.2f
-                        )
-
-                        // Unified Hour Ticks across BOTH tracks
-                        val hourStep = if (axis.pixelsPerMinute * 60f < 34f) 2 else 1
-                        for (h in startHour..endHour) {
-                            if ((h - startHour) % hourStep != 0 && h != endHour) continue
-                            val x = axis.minuteToOffset(h * 60)
-                            drawLine(
-                                color = gridLineColor,
-                                start = Offset(x, 0f),
-                                end = Offset(x, totalHeightPx),
-                                strokeWidth = if (h % 2 == 0) 1.3f else 0.9f
-                            )
-                        }
-
-                        // Current time line
-                        if (currentMinuteOfDay != null && currentMinuteOfDay in axis.safeStartMinute..axis.safeEndMinute) {
-                            val nowX = axis.minuteToOffset(currentMinuteOfDay)
-                            drawLine(
-                                color = nowColor,
-                                start = Offset(nowX, 0f),
-                                end = Offset(nowX, totalHeightPx),
-                                strokeWidth = 2.6f
-                            )
-                            drawCircle(
-                                color = nowColor,
-                                radius = 5.5f,
-                                center = Offset(nowX, axisCenterPx)
-                            )
-                        }
-                    }
-
-                    // Hour labels positioned on the shared axis band
-                    val hourStep = if (axis.pixelsPerMinute * 60f < 38f) 2 else 1
-                    for (h in startHour..endHour) {
-                        if ((h - startHour) % hourStep != 0 && h != endHour) continue
-                        val xPx = axis.minuteToOffset(h * 60)
-                        val label = String.format("%02d", h)
-                        Text(
-                            text = label,
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(
-                                    start = with(density) { (xPx - 8f).coerceAtLeast(0f).toDp() },
-                                    top = trackHeightDp + 3.dp
-                                )
-                        )
-                    }
-
-                    // Track 1: Prayer-linked Tasks (TOP)
+                    // Header spacer aligned with Prayer Header Band
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(trackHeightDp)
-                            .padding(vertical = 4.dp)
-                            .testTag("timeline_track_prayer_linked")
-                    ) {
-                        val usableTrackPx = with(density) { (trackHeightDp - 8.dp).toPx() }
-                        if (layout.prayerTrackSegments.isEmpty()) {
-                            Text(
-                                text = if (strings.isArabic) "لا توجد مهام مرتبطة بالصلاة" else "No prayer-linked tasks",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(horizontal = 8.dp)
-                            )
-                        } else {
-                            layout.prayerTrackSegments.forEach { seg ->
-                                TimelineTaskBox(
-                                    segment = seg,
-                                    strings = strings,
-                                    prayerTimes = prayerTimes,
-                                    use12HourFormat = use12HourFormat,
-                                    axis = axis,
-                                    isHorizontal = true,
-                                    trackThicknessPx = usableTrackPx,
-                                    zoomScale = zoomScale,
-                                    snapMinutes = snapMinutes,
-                                    onTapTask = onTapTask,
-                                    onToggleComplete = onToggleComplete,
-                                    onCommitDrag = onCommitDrag
-                                )
-                            }
-                        }
-                    }
-
-                    // Track 2: Fixed-time Tasks (BOTTOM)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = trackHeightDp + axisBandDp)
-                            .height(trackHeightDp)
-                            .padding(vertical = 4.dp)
-                            .testTag("timeline_track_fixed")
-                    ) {
-                        val usableTrackPx = with(density) { (trackHeightDp - 8.dp).toPx() }
-                        if (layout.fixedTrackSegments.isEmpty()) {
-                            Text(
-                                text = if (strings.isArabic) "لا توجد مهام بأوقات ثابتة" else "No fixed-time tasks",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(horizontal = 8.dp)
-                            )
-                        } else {
-                            layout.fixedTrackSegments.forEach { seg ->
-                                TimelineTaskBox(
-                                    segment = seg,
-                                    strings = strings,
-                                    prayerTimes = prayerTimes,
-                                    use12HourFormat = use12HourFormat,
-                                    axis = axis,
-                                    isHorizontal = true,
-                                    trackThicknessPx = usableTrackPx,
-                                    zoomScale = zoomScale,
-                                    snapMinutes = snapMinutes,
-                                    onTapTask = onTapTask,
-                                    onToggleComplete = onToggleComplete,
-                                    onCommitDrag = onCommitDrag
-                                )
-                            }
-                        }
-                    }
-
-                    // Independent Prayer Markers Layer spanning BOTH tracks
-                    PrayerMarkerLayer(
-                        strings = strings,
-                        prayerTimes = prayerTimes,
-                        completedPrayers = completedPrayers,
-                        nextPrayerKey = nextPrayerKey,
-                        use12HourFormat = use12HourFormat,
-                        axis = axis,
-                        isHorizontal = true,
-                        crossAxisSpanPx = totalHeightPx,
-                        axisCenterPx = axisCenterPx,
-                        onTogglePrayer = onTogglePrayer,
-                        onShowPrayerInfo = onShowPrayerInfo
+                            .height(headerHeightDp)
+                            .background(palette.cardBackground)
                     )
+
+                    // Track 1 Side Rail: Prayer-linked (Opaque Emerald)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(trackHeightDp)
+                            .background(palette.prayerRailFill)
+                            .border(
+                                width = 1.dp,
+                                color = palette.prayerRailBorder
+                            )
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mosque,
+                                contentDescription = null,
+                                tint = palette.prayerTrackDot,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = if (strings.isArabic) "مرتبط\nبالصلاة" else "Prayer\nLinked",
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.prayerRailText,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+
+                    // Shared Central Axis Spacer
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(axisBandDp)
+                            .background(palette.axisBackground)
+                    )
+
+                    // Track 2 Side Rail: Fixed-time (Opaque Purple)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(trackHeightDp)
+                            .background(palette.fixedRailFill)
+                            .border(
+                                width = 1.dp,
+                                color = palette.fixedRailBorder
+                            )
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = null,
+                                tint = palette.fixedTrackDot,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = if (strings.isArabic) "أوقات\nثابتة" else "Fixed\nTimes",
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.fixedRailText,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+
+                // Scrollable (or fitted) Unified Time Grid
+                val scrollMod = if (fitMode) Modifier else Modifier.horizontalScroll(rememberScrollState())
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(scrollMod)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(axisWidthDp)
+                            .height(totalHeightDp)
+                    ) {
+                        // Backgrounds, grid lines, axis ticks & current-time line
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            // Track 1 band
+                            drawRect(
+                                color = palette.gridBandBackground,
+                                topLeft = Offset(0f, track1TopPx),
+                                size = Size(size.width, trackHeightPx)
+                            )
+                            // Central axis band
+                            drawRect(
+                                color = palette.axisBackground,
+                                topLeft = Offset(0f, axisTopPx),
+                                size = Size(size.width, axisBandPx)
+                            )
+                            // Track 2 band
+                            drawRect(
+                                color = palette.gridBandBackground,
+                                topLeft = Offset(0f, track2TopPx),
+                                size = Size(size.width, trackHeightPx)
+                            )
+
+                            // Crisp track borders
+                            drawLine(
+                                color = palette.trackDivider,
+                                start = Offset(0f, axisTopPx),
+                                end = Offset(size.width, axisTopPx),
+                                strokeWidth = 1.2f
+                            )
+                            drawLine(
+                                color = palette.trackDivider,
+                                start = Offset(0f, track2TopPx),
+                                end = Offset(size.width, track2TopPx),
+                                strokeWidth = 1.2f
+                            )
+
+                            // Hour grid lines & small ruler ticks across BOTH tracks
+                            val hourStep = when {
+                                axis.pixelsPerMinute * 60f < 22f -> 4
+                                axis.pixelsPerMinute * 60f < 40f -> 2
+                                else -> 1
+                            }
+                            for (h in startHour..endHour) {
+                                val x = axis.minuteToOffset(h * 60)
+                                val isMajor = (h - startHour) % hourStep == 0 || h == endHour
+                                drawLine(
+                                    color = if (isMajor) palette.gridLineMajor else palette.gridLine,
+                                    start = Offset(x, track1TopPx),
+                                    end = Offset(x, totalHeightPx),
+                                    strokeWidth = if (isMajor) 1.1f else 0.7f
+                                )
+                                // Small ruler tick along top of central axis band
+                                drawLine(
+                                    color = if (isMajor) palette.secondaryText.copy(alpha = 0.65f) else palette.mutedText.copy(alpha = 0.45f),
+                                    start = Offset(x, axisTopPx),
+                                    end = Offset(x, axisTopPx + if (isMajor) 8f else 4f),
+                                    strokeWidth = if (isMajor) 1.3f else 0.9f
+                                )
+                            }
+
+                            // Current time indicator line
+                            if (currentMinuteOfDay != null && currentMinuteOfDay in axis.safeStartMinute..axis.safeEndMinute) {
+                                val nowX = axis.minuteToOffset(currentMinuteOfDay)
+                                drawLine(
+                                    color = palette.nowLine,
+                                    start = Offset(nowX, track1TopPx),
+                                    end = Offset(nowX, totalHeightPx),
+                                    strokeWidth = 2.2f
+                                )
+                                drawCircle(
+                                    color = palette.nowLine,
+                                    radius = 4.5f,
+                                    center = Offset(nowX, axisTopPx + 4f)
+                                )
+                            }
+                        }
+
+                        // Hour labels along the shared central axis band
+                        val labelStep = when {
+                            axis.pixelsPerMinute * 60f < 20f -> 4
+                            axis.pixelsPerMinute * 60f < 38f -> 2
+                            else -> 1
+                        }
+                        for (h in startHour..endHour) {
+                            if ((h - startHour) % labelStep != 0 && h != endHour) continue
+                            val xPx = axis.minuteToOffset(h * 60)
+                            val labelText = String.format("%02d:00", h)
+                            val labelHalfPx = with(density) { 17.dp.toPx() }
+                            val safeLeftPx = (xPx - labelHalfPx)
+                                .coerceIn(2f, (axis.totalPixels - labelHalfPx * 2f).coerceAtLeast(2f))
+                            Text(
+                                text = labelText,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.secondaryText.copy(alpha = if (palette.isDark) 0.85f else 0.95f),
+                                maxLines = 1,
+                                modifier = Modifier.padding(
+                                    start = with(density) { safeLeftPx.toDp() },
+                                    top = headerHeightDp + trackHeightDp + 10.dp
+                                )
+                            )
+                        }
+
+                        // Prayer Markers Layer: top header pins + dashed gold lines drawn behind task boxes
+                        HorizontalPrayerMarkerLayer(
+                            strings = strings,
+                            palette = palette,
+                            visiblePrayers = visiblePrayers,
+                            labelLayouts = labelLayouts,
+                            completedPrayers = completedPrayers,
+                            nextPrayerKey = nextPrayerKey,
+                            use12HourFormat = use12HourFormat,
+                            axis = axis,
+                            headerHeightPx = headerHeightPx,
+                            totalHeightPx = totalHeightPx,
+                            onTogglePrayer = onTogglePrayer,
+                            onShowPrayerInfo = onShowPrayerInfo
+                        )
+
+                        // Track 1: Prayer-linked Tasks (Opaque Emerald)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = headerHeightDp)
+                                .height(trackHeightDp)
+                                .padding(vertical = 6.dp)
+                                .testTag("timeline_track_prayer_linked")
+                        ) {
+                            val usableTrackPx = with(density) { (trackHeightDp - 12.dp).toPx() }
+                            if (layout.prayerTrackSegments.isEmpty()) {
+                                Text(
+                                    text = if (strings.isArabic) "لا توجد مهام مرتبطة بالصلاة" else "No prayer-linked tasks",
+                                    fontSize = 11.sp,
+                                    color = palette.mutedText,
+                                    modifier = Modifier.align(Alignment.Center)
+                                )
+                            } else {
+                                layout.prayerTrackSegments.forEach { seg ->
+                                    TimelineTaskBox(
+                                        segment = seg,
+                                        strings = strings,
+                                        palette = palette,
+                                        prayerTimes = prayerTimes,
+                                        use12HourFormat = use12HourFormat,
+                                        axis = axis,
+                                        isHorizontal = true,
+                                        isEditMode = isEditMode,
+                                        trackThicknessPx = usableTrackPx,
+                                        zoomScale = zoomScale,
+                                        snapMinutes = snapMinutes,
+                                        onTapTask = onTapTask,
+                                        onToggleComplete = onToggleComplete,
+                                        onCommitDrag = onCommitDrag
+                                    )
+                                }
+                            }
+                        }
+
+                        // Track 2: Fixed-time Tasks (Opaque Purple)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = headerHeightDp + trackHeightDp + axisBandDp)
+                                .height(trackHeightDp)
+                                .padding(vertical = 6.dp)
+                                .testTag("timeline_track_fixed")
+                        ) {
+                            val usableTrackPx = with(density) { (trackHeightDp - 12.dp).toPx() }
+                            if (layout.fixedTrackSegments.isEmpty()) {
+                                Text(
+                                    text = if (strings.isArabic) "لا توجد مهام بأوقات ثابتة" else "No fixed-time tasks",
+                                    fontSize = 11.sp,
+                                    color = palette.mutedText,
+                                    modifier = Modifier.align(Alignment.Center)
+                                )
+                            } else {
+                                layout.fixedTrackSegments.forEach { seg ->
+                                    TimelineTaskBox(
+                                        segment = seg,
+                                        strings = strings,
+                                        palette = palette,
+                                        prayerTimes = prayerTimes,
+                                        use12HourFormat = use12HourFormat,
+                                        axis = axis,
+                                        isHorizontal = true,
+                                        isEditMode = isEditMode,
+                                        trackThicknessPx = usableTrackPx,
+                                        zoomScale = zoomScale,
+                                        snapMinutes = snapMinutes,
+                                        onTapTask = onTapTask,
+                                        onToggleComplete = onToggleComplete,
+                                        onCommitDrag = onCommitDrag
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -558,12 +773,14 @@ private fun HorizontalDualTrackCanvas(
 @Composable
 private fun VerticalDualTrackCanvas(
     strings: AppStrings,
+    palette: TimelinePalette,
     prayerTimes: DayPrayerTimes,
     timedTasks: List<ResolvedTask>,
     completedPrayers: Set<PrayerKey>,
     nextPrayerKey: PrayerKey?,
     currentMinuteOfDay: Int?,
     use12HourFormat: Boolean,
+    isEditMode: Boolean,
     fitMode: Boolean,
     zoomPercent: Int,
     zoomScale: Float,
@@ -577,18 +794,17 @@ private fun VerticalDualTrackCanvas(
     onCommitDrag: (TimelineDragCommit) -> Unit
 ) {
     val density = LocalDensity.current
-    val axisRailWidthDp = 56.dp
-    // Fit vertical timeline into a comfortable phone viewport height (~540dp) so start & end are visible without scrolling
-    val fitViewportHeightDp = 540.dp
+    val prayerGutterDp = 64.dp
+    val axisRailWidthDp = 44.dp
+    val fitViewportHeightDp = 560.dp
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp)
             .testTag("timeline_vertical_view")
     ) {
         val totalWidthDp = maxWidth
-        val trackWidthDp = ((totalWidthDp - axisRailWidthDp) / 2f).coerceAtLeast(110.dp)
+        val trackWidthDp = ((totalWidthDp - prayerGutterDp - axisRailWidthDp) / 2f).coerceAtLeast(100.dp)
         val viewportPx = with(density) { fitViewportHeightDp.toPx() }
         val axis = remember(startHour, endHour, viewportPx, fitMode, zoomPercent) {
             TimelineEngine.createAxisScale(
@@ -603,57 +819,124 @@ private fun VerticalDualTrackCanvas(
             TimelineEngine.buildDualTrackLayout(timedTasks, axis)
         }
 
+        val labelSpanPx = with(density) { 26.dp.toPx() }
+        val labelGapPx = with(density) { 3.dp.toPx() }
+        val (visiblePrayers, labelLayouts) = remember(
+            prayerTimes,
+            axis,
+            labelSpanPx,
+            labelGapPx
+        ) {
+            computePrayerLabelPlan(
+                prayerTimes = prayerTimes,
+                axis = axis,
+                labelSpanPx = labelSpanPx,
+                labelGapPx = labelGapPx,
+                maxTiers = 1
+            )
+        }
+
         val axisHeightDp = with(density) { axis.totalPixels.toDp() }
         val totalWidthPx = with(density) { totalWidthDp.toPx() }
+        val gutterWidthPx = with(density) { prayerGutterDp.toPx() }
         val trackWidthPx = with(density) { trackWidthDp.toPx() }
         val axisRailWidthPx = with(density) { axisRailWidthDp.toPx() }
-        val axisCenterPx = trackWidthPx + axisRailWidthPx / 2f
+        val axisLeftPx = gutterWidthPx + trackWidthPx
+        val track2LeftPx = axisLeftPx + axisRailWidthPx
 
-        val gridLineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
-        val axisBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
-        val nowColor = MaterialTheme.colorScheme.error
-
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Track Headers aligned identically over their columns
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Aligned track headers above gutter + Track 1 + Time axis + Track 2
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 6.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (strings.isArabic) "مرتبطة بالصلاة" else "Prayer-linked",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .width(prayerGutterDp)
+                            .height(34.dp)
+                            .background(palette.cardBackground)
+                    ) {
+                        Text(
+                            text = if (strings.isArabic) "الصلاة" else "Prayer",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.prayerPinGold
+                        )
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .width(trackWidthDp)
-                            .padding(horizontal = 4.dp)
-                    )
-                    Text(
-                        text = if (strings.isArabic) "الوقت" else "Time",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.width(axisRailWidthDp)
-                    )
-                    Text(
-                        text = if (strings.isArabic) "أوقات ثابتة" else "Fixed-time",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                            .height(34.dp)
+                            .background(palette.prayerRailFill)
+                            .border(0.8.dp, palette.prayerRailBorder)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mosque,
+                                contentDescription = null,
+                                tint = palette.prayerTrackDot,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (strings.isArabic) "مرتبط بالصلاة" else "Prayer-linked",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.prayerRailText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .width(axisRailWidthDp)
+                            .height(34.dp)
+                            .background(palette.axisBackground)
+                    ) {
+                        Text(
+                            text = if (strings.isArabic) "الوقت" else "Time",
+                            fontSize = 9.5.sp,
+                            color = palette.mutedText
+                        )
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .width(trackWidthDp)
-                            .padding(horizontal = 4.dp)
-                    )
+                            .height(34.dp)
+                            .background(palette.fixedRailFill)
+                            .border(0.8.dp, palette.fixedRailBorder)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = null,
+                                tint = palette.fixedTrackDot,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (strings.isArabic) "أوقات ثابتة" else "Fixed",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.fixedRailText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
 
-                // Scrollable only when NOT in Fit mode (in Fit mode full range fits fitViewportHeightDp!)
+                // Scrollable only when NOT in Fit mode (in Fit mode full range fits cleanly!)
                 val scrollMod = if (fitMode) {
                     Modifier.height(axisHeightDp)
                 } else {
@@ -666,61 +949,71 @@ private fun VerticalDualTrackCanvas(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(scrollMod)
-                        .clip(RoundedCornerShape(12.dp))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(axisHeightDp)
                     ) {
+                        // Backgrounds, grid lines, and current-time line
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             drawRect(
-                                color = axisBgColor,
-                                topLeft = Offset(trackWidthPx, 0f),
-                                size = androidx.compose.ui.geometry.Size(axisRailWidthPx, size.height)
+                                color = palette.gridBandBackground,
+                                topLeft = Offset(gutterWidthPx, 0f),
+                                size = Size(trackWidthPx, size.height)
+                            )
+                            drawRect(
+                                color = palette.axisBackground,
+                                topLeft = Offset(axisLeftPx, 0f),
+                                size = Size(axisRailWidthPx, size.height)
+                            )
+                            drawRect(
+                                color = palette.gridBandBackground,
+                                topLeft = Offset(track2LeftPx, 0f),
+                                size = Size(trackWidthPx, size.height)
                             )
                             drawLine(
-                                color = gridLineColor,
-                                start = Offset(trackWidthPx, 0f),
-                                end = Offset(trackWidthPx, size.height),
-                                strokeWidth = 1.2f
+                                color = palette.trackDivider,
+                                start = Offset(axisLeftPx, 0f),
+                                end = Offset(axisLeftPx, size.height),
+                                strokeWidth = 1.1f
                             )
                             drawLine(
-                                color = gridLineColor,
-                                start = Offset(trackWidthPx + axisRailWidthPx, 0f),
-                                end = Offset(trackWidthPx + axisRailWidthPx, size.height),
-                                strokeWidth = 1.2f
+                                color = palette.trackDivider,
+                                start = Offset(track2LeftPx, 0f),
+                                end = Offset(track2LeftPx, size.height),
+                                strokeWidth = 1.1f
                             )
 
                             val hourStep = if (axis.pixelsPerMinute * 60f < 26f) 2 else 1
                             for (h in startHour..endHour) {
-                                if ((h - startHour) % hourStep != 0 && h != endHour) continue
                                 val y = axis.minuteToOffset(h * 60)
+                                val isMajor = (h - startHour) % hourStep == 0 || h == endHour
                                 drawLine(
-                                    color = gridLineColor,
-                                    start = Offset(0f, y),
+                                    color = if (isMajor) palette.gridLineMajor else palette.gridLine,
+                                    start = Offset(gutterWidthPx, y),
                                     end = Offset(totalWidthPx, y),
-                                    strokeWidth = if (h % 2 == 0) 1.3f else 0.9f
+                                    strokeWidth = if (isMajor) 1.1f else 0.7f
                                 )
                             }
 
                             if (currentMinuteOfDay != null && currentMinuteOfDay in axis.safeStartMinute..axis.safeEndMinute) {
                                 val nowY = axis.minuteToOffset(currentMinuteOfDay)
                                 drawLine(
-                                    color = nowColor,
-                                    start = Offset(0f, nowY),
+                                    color = palette.nowLine,
+                                    start = Offset(gutterWidthPx, nowY),
                                     end = Offset(totalWidthPx, nowY),
-                                    strokeWidth = 2.6f
+                                    strokeWidth = 2.2f
                                 )
                                 drawCircle(
-                                    color = nowColor,
-                                    radius = 5.5f,
-                                    center = Offset(axisCenterPx, nowY)
+                                    color = palette.nowLine,
+                                    radius = 4.5f,
+                                    center = Offset(axisLeftPx + axisRailWidthPx / 2f, nowY)
                                 )
                             }
                         }
 
-                        // Hour Labels on shared center rail
+                        // Hour labels along center time rail
                         val hourStep = if (axis.pixelsPerMinute * 60f < 26f) 2 else 1
                         for (h in startHour..endHour) {
                             if ((h - startHour) % hourStep != 0 && h != endHour) continue
@@ -728,30 +1021,47 @@ private fun VerticalDualTrackCanvas(
                             Text(
                                 text = String.format("%02d:00", h),
                                 fontFamily = JetBrainsMonoFontFamily,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.secondaryText.copy(alpha = 0.85f),
                                 modifier = Modifier.padding(
-                                    start = trackWidthDp + 4.dp,
-                                    top = with(density) { (yPx + 2f).coerceAtLeast(0f).toDp() }
+                                    start = prayerGutterDp + trackWidthDp + 4.dp,
+                                    top = with(density) { (yPx + 2f).coerceIn(0f, (axis.totalPixels - 14f).coerceAtLeast(0f)).toDp() }
                                 )
                             )
                         }
 
-                        // Track 1: Prayer-linked Tasks (LEFT column)
+                        // Prayer Markers Layer: start gutter pins + dashed horizontal lines behind task boxes
+                        VerticalPrayerMarkerLayer(
+                            strings = strings,
+                            palette = palette,
+                            visiblePrayers = visiblePrayers,
+                            labelLayouts = labelLayouts,
+                            completedPrayers = completedPrayers,
+                            nextPrayerKey = nextPrayerKey,
+                            use12HourFormat = use12HourFormat,
+                            axis = axis,
+                            gutterWidthPx = gutterWidthPx,
+                            totalWidthPx = totalWidthPx,
+                            onTogglePrayer = onTogglePrayer,
+                            onShowPrayerInfo = onShowPrayerInfo
+                        )
+
+                        // Track 1: Prayer-linked Tasks (LEFT column beside prayer gutter)
                         Box(
                             modifier = Modifier
+                                .padding(start = prayerGutterDp)
                                 .width(trackWidthDp)
                                 .fillMaxHeight()
-                                .padding(horizontal = 3.dp)
+                                .padding(horizontal = 4.dp)
                                 .testTag("timeline_track_prayer_linked")
                         ) {
-                            val usableTrackPx = with(density) { (trackWidthDp - 6.dp).toPx() }
+                            val usableTrackPx = with(density) { (trackWidthDp - 8.dp).toPx() }
                             if (layout.prayerTrackSegments.isEmpty()) {
                                 Text(
                                     text = if (strings.isArabic) "فارغ" else "Empty",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    fontSize = 10.sp,
+                                    color = palette.mutedText,
                                     modifier = Modifier.align(Alignment.Center)
                                 )
                             } else {
@@ -759,10 +1069,12 @@ private fun VerticalDualTrackCanvas(
                                     TimelineTaskBox(
                                         segment = seg,
                                         strings = strings,
+                                        palette = palette,
                                         prayerTimes = prayerTimes,
                                         use12HourFormat = use12HourFormat,
                                         axis = axis,
                                         isHorizontal = false,
+                                        isEditMode = isEditMode,
                                         trackThicknessPx = usableTrackPx,
                                         zoomScale = zoomScale,
                                         snapMinutes = snapMinutes,
@@ -777,18 +1089,18 @@ private fun VerticalDualTrackCanvas(
                         // Track 2: Fixed-time Tasks (RIGHT column)
                         Box(
                             modifier = Modifier
-                                .padding(start = trackWidthDp + axisRailWidthDp)
+                                .padding(start = prayerGutterDp + trackWidthDp + axisRailWidthDp)
                                 .width(trackWidthDp)
                                 .fillMaxHeight()
-                                .padding(horizontal = 3.dp)
+                                .padding(horizontal = 4.dp)
                                 .testTag("timeline_track_fixed")
                         ) {
-                            val usableTrackPx = with(density) { (trackWidthDp - 6.dp).toPx() }
+                            val usableTrackPx = with(density) { (trackWidthDp - 8.dp).toPx() }
                             if (layout.fixedTrackSegments.isEmpty()) {
                                 Text(
                                     text = if (strings.isArabic) "فارغ" else "Empty",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    fontSize = 10.sp,
+                                    color = palette.mutedText,
                                     modifier = Modifier.align(Alignment.Center)
                                 )
                             } else {
@@ -796,10 +1108,12 @@ private fun VerticalDualTrackCanvas(
                                     TimelineTaskBox(
                                         segment = seg,
                                         strings = strings,
+                                        palette = palette,
                                         prayerTimes = prayerTimes,
                                         use12HourFormat = use12HourFormat,
                                         axis = axis,
                                         isHorizontal = false,
+                                        isEditMode = isEditMode,
                                         trackThicknessPx = usableTrackPx,
                                         zoomScale = zoomScale,
                                         snapMinutes = snapMinutes,
@@ -810,21 +1124,6 @@ private fun VerticalDualTrackCanvas(
                                 }
                             }
                         }
-
-                        // Independent Prayer Markers Layer spanning BOTH tracks
-                        PrayerMarkerLayer(
-                            strings = strings,
-                            prayerTimes = prayerTimes,
-                            completedPrayers = completedPrayers,
-                            nextPrayerKey = nextPrayerKey,
-                            use12HourFormat = use12HourFormat,
-                            axis = axis,
-                            isHorizontal = false,
-                            crossAxisSpanPx = totalWidthPx,
-                            axisCenterPx = axisCenterPx,
-                            onTogglePrayer = onTogglePrayer,
-                            onShowPrayerInfo = onShowPrayerInfo
-                        )
                     }
                 }
             }

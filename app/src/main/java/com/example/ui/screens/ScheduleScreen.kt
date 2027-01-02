@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.border
@@ -25,6 +26,8 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -151,6 +154,7 @@ fun ScheduleScreen(
     var quickActionTask by remember { mutableStateOf<ScheduledTask?>(null) }
     var pendingDragCommit by remember { mutableStateOf<TimelineDragCommit?>(null) }
     var isEditMode by rememberSaveable { mutableStateOf(false) }
+    var isUntimedExpanded by rememberSaveable { mutableStateOf(false) }
 
     val prayersDone = state.selectedDateCompletedPrayers.size
     val totalPrayers = PrayerKey.obligatory.size
@@ -405,6 +409,7 @@ fun ScheduleScreen(
                         },
                         use12HourFormat = state.settings.use12HourFormat,
                         orientation = state.settings.timelineOrientation,
+                        isEditMode = isEditMode,
                         fitMode = state.settings.timelineFitMode,
                         zoomPercent = state.settings.timelineZoomPercent,
                         snapMinutes = state.settings.timelineSnapMinutes,
@@ -412,6 +417,7 @@ fun ScheduleScreen(
                         endHour = state.settings.timelineEndHour,
                         canUndo = canUndo,
                         onToggleOrientation = onSetTimelineOrientation,
+                        onToggleEditMode = { isEditMode = it },
                         onToggleFitMode = onSetTimelineFitMode,
                         onChangeZoomPercent = onSetTimelineZoomPercent,
                         onToggleSnapMinutes = onSetTimelineSnapMinutes,
@@ -445,83 +451,129 @@ fun ScheduleScreen(
                         }
                     )
 
-                    // Separate Untimed Tasks Section (NEVER placed inside either timeline track)
+                    // Collapsible Separate Untimed Tasks Section (NEVER placed inside either timeline track)
                     if (state.untimedTasks.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = state.strings.untimedSectionTitle,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${state.untimedTasks.count { it.isCompleted }}/${state.untimedTasks.size}",
-                                fontFamily = JetBrainsMonoFontFamily,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                        val untimedCountLabel = if (state.strings.isArabic) {
+                            "${state.untimedTasks.size} مهام"
+                        } else {
+                            "${state.untimedTasks.size} tasks"
                         }
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                    RoundedCornerShape(16.dp)
+                                )
                                 .testTag("timeline_separate_untimed_section")
                         ) {
-                            state.untimedTasks.forEach { resolved ->
-                                val task = resolved.task
-                                val accent = parseHexColor(task.colorHex, categoryColor(task.category))
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    shape = RoundedCornerShape(14.dp),
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .border(
-                                            1.dp,
-                                            accent.copy(alpha = 0.3f),
-                                            RoundedCornerShape(14.dp)
-                                        )
-                                        .clickable { quickActionTask = task }
-                                        .testTag("timeline_untimed_item_${task.id}")
+                                        .clickable { isUntimedExpanded = !isUntimedExpanded }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                        .testTag("timeline_untimed_header_toggle"),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Checkbox(
-                                            checked = resolved.isCompleted,
-                                            onCheckedChange = { onToggleTaskComplete(task.id) }
-                                        )
                                         Text(
-                                            text = task.title,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            textDecoration = if (resolved.isCompleted) TextDecoration.LineThrough else null,
-                                            color = if (resolved.isCompleted) {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
+                                            text = state.strings.untimedSectionTitle,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
                                         )
-                                        if (isEditMode) {
-                                            TextButton(
-                                                onClick = {
-                                                    editingTask = task
-                                                    prefilledTimeType = null
-                                                    isEditorOpen = true
-                                                }
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Text(
+                                                text = untimedCountLabel,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Icon(
+                                        imageVector = if (isUntimedExpanded) {
+                                            Icons.Rounded.ExpandLess
+                                        } else {
+                                            Icons.Rounded.ExpandMore
+                                        },
+                                        contentDescription = state.strings.untimedSectionTitle,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                AnimatedVisibility(visible = isUntimedExpanded) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
+                                    ) {
+                                        state.untimedTasks.forEach { resolved ->
+                                            val task = resolved.task
+                                            val accent = parseHexColor(task.colorHex, categoryColor(task.category))
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .border(
+                                                        1.dp,
+                                                        accent.copy(alpha = 0.35f),
+                                                        RoundedCornerShape(12.dp)
+                                                    )
+                                                    .clickable { quickActionTask = task }
+                                                    .testTag("timeline_untimed_item_${task.id}")
                                             ) {
-                                                Text(state.strings.editTask)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Checkbox(
+                                                        checked = resolved.isCompleted,
+                                                        onCheckedChange = { onToggleTaskComplete(task.id) }
+                                                    )
+                                                    Text(
+                                                        text = task.title,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.Medium,
+                                                        textDecoration = if (resolved.isCompleted) TextDecoration.LineThrough else null,
+                                                        color = if (resolved.isCompleted) {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    if (isEditMode) {
+                                                        TextButton(
+                                                            onClick = {
+                                                                editingTask = task
+                                                                prefilledTimeType = null
+                                                                isEditorOpen = true
+                                                            }
+                                                        ) {
+                                                            Text(state.strings.editTask)
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
